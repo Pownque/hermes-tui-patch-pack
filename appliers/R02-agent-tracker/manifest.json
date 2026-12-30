@@ -1,0 +1,147 @@
+{
+ "round": "R02-agent-tracker",
+ "title": "agent-tracker delegation pane + delegation.list RPC family",
+ "order": 2,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/tests/tui_gateway/test_methods_delegations.py",
+   "dst": "tests/tui_gateway/test_methods_delegations.py",
+   "note": "new file (absent in v1.0.7): tests/tui_gateway/test_methods_delegations.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tui_gateway/contracts/delegations.py",
+   "dst": "tui_gateway/contracts/delegations.py",
+   "note": "new file (absent in v1.0.7): tui_gateway/contracts/delegations.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tui_gateway/methods_delegations.py",
+   "dst": "tui_gateway/methods_delegations.py",
+   "note": "new file (absent in v1.0.7): tui_gateway/methods_delegations.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTracker.test.ts",
+   "dst": "ui-tui/src/__tests__/agentTracker.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTracker.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerPane.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerPane.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerPane.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerRow.test.ts",
+   "dst": "ui-tui/src/__tests__/agentTrackerRow.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerRow.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerRowRender.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerRowRender.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerRowRender.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/app/agentTrackerStore.ts",
+   "dst": "ui-tui/src/app/agentTrackerStore.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/app/agentTrackerStore.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/components/AgentTrackerPane.tsx",
+   "dst": "ui-tui/src/components/AgentTrackerPane.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/components/AgentTrackerPane.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/domain/intermediate.ts",
+   "dst": "ui-tui/src/domain/intermediate.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/domain/intermediate.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/lib/agentTrackerRow.ts",
+   "dst": "ui-tui/src/lib/agentTrackerRow.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/lib/agentTrackerRow.ts"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r02-agent-tracker-modified.patch",
+   "note": "modified tracked files (9): git-apply v1.0.7->live"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "tests/tui_gateway/test_methods_delegations.py",
+   "payload": "payload/tests/tui_gateway/test_methods_delegations.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tui_gateway/contracts/delegations.py",
+   "payload": "payload/tui_gateway/contracts/delegations.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tui_gateway/methods_delegations.py",
+   "payload": "payload/tui_gateway/methods_delegations.py"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTracker.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/agentTracker.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerPane.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerPane.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerRow.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerRow.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerRowRender.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerRowRender.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/app/agentTrackerStore.ts",
+   "payload": "payload/ui-tui/src/app/agentTrackerStore.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/components/AgentTrackerPane.tsx",
+   "payload": "payload/ui-tui/src/components/AgentTrackerPane.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/domain/intermediate.ts",
+   "payload": "payload/ui-tui/src/domain/intermediate.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/lib/agentTrackerRow.ts",
+   "payload": "payload/ui-tui/src/lib/agentTrackerRow.ts"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r02-agent-tracker-modified.patch"
+  },
+  {
+   "type": "grep",
+   "file": "ui-tui/src/app/agentTrackerStore.ts",
+   "needle": "AGENT_TRACKER_ENABLED",
+   "min": 1
+  }
+ ]
+}

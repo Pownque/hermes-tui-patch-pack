@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600" font-family="ui-monospace,Menlo,Consolas,monospace">
+  <rect width="980" height="600" fill="#141414"/>
+  <text x="490" y="34" fill="#e8c45c" font-size="17" text-anchor="middle" font-weight="bold">hermes-tui-patch-pack — what lights up on a stock hermes-agent v1.0.7 install</text>
+  <text x="490" y="54" fill="#8f8462" font-size="11" text-anchor="middle">DIAGRAM — not a screenshot. Plain-language split detailed in docs/FEATURE-GATES.md.</text>
+
+  <rect x="24" y="72" width="452" height="430" rx="8" fill="#1b1b1b" stroke="#d89b04" stroke-width="1.5"/>
+  <text x="250" y="98" fill="#d89b04" font-size="14" text-anchor="middle" font-weight="bold">GENERIC — works on any install</text>
+  <text x="44" y="128" fill="#f2e9d8" font-size="12">&#10003; wheel-event Ink fork (SGR mouse-wheel channel, scroll locking)</text>
+  <text x="44" y="156" fill="#f2e9d8" font-size="12">&#10003; trace-spacing compression lever (COMPACT_TRACE_SPACING)</text>
+  <text x="44" y="184" fill="#f2e9d8" font-size="12">&#10003; owner-color rendering + gilded skin via upstream display.skin</text>
+  <text x="44" y="212" fill="#f2e9d8" font-size="12">&#10003; child-transcript pretty-render overlay</text>
+  <text x="44" y="240" fill="#f2e9d8" font-size="12">&#10003; AgentTrackerPane UI shell (rows need a delegation feed)</text>
+  <text x="44" y="268" fill="#f2e9d8" font-size="12">&#10003; clamp / queued-ETA render fixes</text>
+  <text x="44" y="296" fill="#f2e9d8" font-size="12">&#10003; queued-LOCAL one-message-per-turn prompt handling</text>
+  <text x="44" y="336" fill="#8f8462" font-size="11">These need no coordinator state, no extra services,</text>
+  <text x="44" y="354" fill="#8f8462" font-size="11">no state.db extensions. They render, they gate,</text>
+  <text x="44" y="372" fill="#8f8462" font-size="11">and they revert with one word.</text>
+
+  <rect x="504" y="72" width="452" height="430" rx="8" fill="#1b1b1b" stroke="#546e7a" stroke-width="1.5"/>
+  <text x="730" y="98" fill="#90a4ae" font-size="14" text-anchor="middle" font-weight="bold">HARNESS-BOUND — inert without a full setup</text>
+  <text x="524" y="128" fill="#cfd8dc" font-size="12">&#10007; gateway delegation handoff (needs the delegation backend)</text>
+  <text x="524" y="156" fill="#cfd8dc" font-size="12">&#10007; token-usage rows (Toks column stays &#8212; on stock)</text>
+  <text x="524" y="184" fill="#cfd8dc" font-size="12">&#10007; compression carry wiring (compaction lifetime count)</text>
+  <text x="524" y="212" fill="#cfd8dc" font-size="12">&#10007; engine-TPS poller (quiet unless a LOOPBACK engine</text>
+  <text x="540" y="230" fill="#cfd8dc" font-size="12">exposes /metrics; cloud providers yield None by design)</text>
+  <text x="524" y="258" fill="#cfd8dc" font-size="12">&#10007; pin-follow front-door watcher (PIN_FOLLOW_FRONT_DOOR)</text>
+  <text x="524" y="286" fill="#cfd8dc" font-size="12">&#10007; queue machinery (gateway queue batch/hold modules)</text>
+  <text x="524" y="314" fill="#cfd8dc" font-size="12">&#10007; state.db extensions</text>
+  <text x="524" y="354" fill="#78909c" font-size="11">The code is present; the gates hold; nothing crashes on</text>
+  <text x="524" y="372" fill="#78909c" font-size="11">stock &#8212; the features simply never activate. A stock user</text>
+  <text x="524" y="390" fill="#78909c" font-size="11">is never implied to get coordinator-system behavior.</text>
+
+  <text x="490" y="536" fill="#c8961e" font-size="11" text-anchor="middle">Inert = present-but-quiet. Verified on a fresh v1.0.7 scratch clone: imports OK, gates cited, zero crashes (docs/VERIFICATION.md).</text>
+  <text x="490" y="556" fill="#8f8462" font-size="10" text-anchor="middle">Rounds: R00 local-commit &#183; R01 pin-follow &#183; R02 agent-tracker &#183; R03 compaction &#183; R04 footer-prefill &#183; R05 trace-spacing &#183; R06 wip-evolution</text>
+</svg>

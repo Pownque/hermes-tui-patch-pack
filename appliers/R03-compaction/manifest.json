@@ -1,0 +1,48 @@
+{
+ "round": "R03-compaction",
+ "title": "compaction lifetime count + live-gateway carry wiring",
+ "order": 3,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/gateway/session_compression_carry.py",
+   "dst": "gateway/session_compression_carry.py",
+   "note": "new file (absent in v1.0.7): gateway/session_compression_carry.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/gateway/test_session_compression_carry.py",
+   "dst": "tests/gateway/test_session_compression_carry.py",
+   "note": "new file (absent in v1.0.7): tests/gateway/test_session_compression_carry.py"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r03-compaction-modified.patch",
+   "note": "modified tracked files (7): git-apply v1.0.7->live"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "gateway/session_compression_carry.py",
+   "payload": "payload/gateway/session_compression_carry.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/gateway/test_session_compression_carry.py",
+   "payload": "payload/tests/gateway/test_session_compression_carry.py"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r03-compaction-modified.patch"
+  },
+  {
+   "type": "grep",
+   "file": "gateway/session_compression_carry.py",
+   "needle": "compression_count",
+   "min": 1
+  }
+ ]
+}

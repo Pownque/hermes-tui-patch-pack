@@ -1,0 +1,48 @@
+{
+ "round": "R01-pin-follow",
+ "title": "pin-follow front-door watcher (Phase A coordinator V3)",
+ "order": 1,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/pinFollow.test.ts",
+   "dst": "ui-tui/src/__tests__/pinFollow.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/pinFollow.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/app/pinFollow.ts",
+   "dst": "ui-tui/src/app/pinFollow.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/app/pinFollow.ts"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r01-pin-follow-modified.patch",
+   "note": "modified tracked files (1): git-apply v1.0.7->live"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/pinFollow.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/pinFollow.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/app/pinFollow.ts",
+   "payload": "payload/ui-tui/src/app/pinFollow.ts"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r01-pin-follow-modified.patch"
+  },
+  {
+   "type": "grep",
+   "file": "ui-tui/src/app/pinFollow.ts",
+   "needle": "PIN_FOLLOW_FRONT_DOOR",
+   "min": 1
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+# Keep the verified patch surface byte-stable: these files must stay LF in the
+# working tree regardless of a user's core.autocrlf, so `git apply` and the
+# copy-verify hashes match the bytes the acceptance battery verified
+# (docs/VERIFICATION.md). Do not relax without re-running the battery.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.jpg binary

@@ -1,0 +1,261 @@
+diff --git a/ui-tui/src/__tests__/virtualHeights.test.ts b/ui-tui/src/__tests__/virtualHeights.test.ts
+index 4f383cdc450..9a64205d463 100644
+--- a/ui-tui/src/__tests__/virtualHeights.test.ts
++++ b/ui-tui/src/__tests__/virtualHeights.test.ts
+@@ -22,13 +22,17 @@ describe('virtual height estimates', () => {
+     // cols must clear the 20-col body-width floor for both prompts (gutter +
+     // horizontalReserve=4) so the wider 'Ψ >' prompt actually narrows the
+     // body enough to wrap an extra line vs the single-cell '❯' prompt.
++    // Under the trace-spacing lever (domain/traceSpacing.ts) the user
++    // island's top+bottom blanks collapse, so the estimate is the wrapped
++    // text alone — the extra-line delta is unchanged.
+     const msg: Msg = { role: 'user', text: 'x'.repeat(23) }
+ 
+-    expect(estimatedMsgHeight(msg, 30, { compact: false, details: false, userPrompt: '❯' })).toBe(3)
+-    expect(estimatedMsgHeight(msg, 30, { compact: false, details: false, userPrompt: 'Ψ >' })).toBe(4)
++    expect(estimatedMsgHeight(msg, 30, { compact: false, details: false, userPrompt: '❯' })).toBe(1)
++    expect(estimatedMsgHeight(msg, 30, { compact: false, details: false, userPrompt: 'Ψ >' })).toBe(2)
+   })
+ 
+-  it('reserves a tool image at its cap, with no text line or gap, and attachments under a gap', () => {
++  it('reserves a tool image at its cap, with no text line, and attachments flush under the row', () => {
++    // The one-row attachment gap collapses under the trace-spacing lever.
+     const tool: Msg = { images: ['/tmp/a.png'], kind: 'image', role: 'system', text: '' }
+     const user: Msg = { images: ['/tmp/a.png'], role: 'user', text: 'what is this?' }
+     const plainUser: Msg = { role: 'user', text: 'what is this?' }
+@@ -37,14 +41,17 @@ describe('virtual height estimates', () => {
+     expect(
+       estimatedMsgHeight(user, 100, { compact: false, details: true }) -
+         estimatedMsgHeight(plainUser, 100, { compact: false, details: true })
+-    ).toBe(1 + INLINE_IMAGE_MAX_ROWS)
++    ).toBe(INLINE_IMAGE_MAX_ROWS)
+   })
+ 
+-  it('adds one row for a group-boundary lead gap', () => {
++  it('collapses the group-boundary lead gap under the trace-spacing lever', () => {
++    // The boundary is still resolved (domain/blockLayout.ts::hasLeadGap), it
++    // just paints zero rows — the lever-off fallback (+1) is pinned in
++    // traceSpacingRevert.test.tsx.
+     const msg: Msg = { role: 'assistant', text: 'reply' }
+ 
+     expect(estimatedMsgHeight(msg, 80, { compact: false, details: false, leadGap: true })).toBe(
+-      estimatedMsgHeight(msg, 80, { compact: false, details: false, leadGap: false }) + 1
++      estimatedMsgHeight(msg, 80, { compact: false, details: false, leadGap: false })
+     )
+   })
+ 
+@@ -56,7 +63,22 @@ describe('virtual height estimates', () => {
+     )
+   })
+ 
+-  it('accounts for the response separator when assistant details are visible', () => {
++  it('counts a collapsed tools panel as one chevron row, not one per call', () => {
++    // TOOL_CALLS_COLLAPSED_BY_DEFAULT: the tools section resolves collapsed,
++    // so the estimator must mirror ToolTrail's closed panel (one
++    // ▸ Tool calls (N) row) instead of counting msg.tools.length.
++    const msg: Msg = { role: 'assistant', text: 'ok', tools: ['Tool A ✓', 'Tool B ✓', 'Tool C ✓'] }
++
++    expect(
++      estimatedMsgHeight(msg, 80, { compact: false, details: true, toolsExpanded: false })
++    ).toBe(estimatedMsgHeight(msg, 80, { compact: false, details: true, toolsExpanded: true }) - 2)
++  })
++
++  it('accounts for the response separator label when assistant details are visible', () => {
++    // F5 (owner-approved, 2026-12-23): the `└─ Response` label row AND its
++    // trailing blank both survive — the label→body boundary is a PROSE boundary
++    // that keeps its stock single separator under the trace-spacing lever.
++    // Delta = thinking row (1) + label row (1) + blank (1) = +3.
+     const msg: Msg = { role: 'assistant', text: 'ok', thinking: 'plan' }
+ 
+     expect(estimatedMsgHeight(msg, 80, { compact: false, details: true })).toBe(
+@@ -117,12 +139,14 @@ describe('virtual height estimates', () => {
+     )
+   })
+ 
+-  it('reserves two extra rows for the inter-turn separator on non-first user messages', () => {
++  it('reserves the inter-turn separator rule row on non-first user messages (margin collapsed)', () => {
++    // The ─── rule row survives the trace-spacing lever; only its top-margin
++    // blank collapses (the pre-patch delta was +2).
+     const msg: Msg = { role: 'user', text: 'follow-up question' }
+     const base = estimatedMsgHeight(msg, 80, { compact: false, details: false })
+     const withSep = estimatedMsgHeight(msg, 80, { compact: false, details: false, withSeparator: true })
+ 
+-    expect(withSep).toBe(base + 2)
++    expect(withSep).toBe(base + 1)
+   })
+ 
+   it('caps wrapped-line counting so giant assistant turns do not block offset rebuilds', () => {
+diff --git a/ui-tui/src/domain/blockLayout.ts b/ui-tui/src/domain/blockLayout.ts
+index d48aa4874e5..0a9795eb767 100644
+--- a/ui-tui/src/domain/blockLayout.ts
++++ b/ui-tui/src/domain/blockLayout.ts
+@@ -64,6 +64,39 @@ const SELF_SPACED: ReadonlySet<BlockGroup> = new Set(['diff', 'event', 'intro',
+ // own leading gap or the single boundary would become a double gap.
+ const PAINTS_TRAILING_GAP: ReadonlySet<BlockGroup> = new Set(['diff', 'event', 'user'])
+ 
++// The "trail block" — the intermediate working area that is NOT assistant
++// prose. A prose↔trail-block boundary is where a model (prose) row meets any
++// of these groups, in either direction. At these boundaries the stock single
++// blank spacer is restored even under the trace-spacing lever (owner GO
++// 2026-12-23 boundary-spacing refinement); interior spacers between these
++// groups stay lever-gated (collapsed).
++const TRAIL_BLOCK_GROUPS: ReadonlySet<BlockGroup> = new Set(['event', 'note', 'trail'])
++
++/**
++ * Whether `prev`→`cur` is a prose↔trail-block boundary: one side is assistant
++ * prose (`model`) and the other is part of the intermediate trail block
++ * (`event`, `note`, or `trail`). Under the trace-spacing lever these
++ * boundaries get exactly ONE blank spacer row (domain/traceSpacing.ts::
++ * boundarySpacerRows); with the lever off the stock rows return unchanged.
++ * Interior trail spacers and prose↔prose boundaries are unaffected.
++ */
++export const isProseTrailBoundary = (
++  prev: Pick<Msg, 'kind' | 'role'> | undefined,
++  cur: Pick<Msg, 'kind' | 'role'>
++): boolean => {
++  if (!prev) {
++    return false
++  }
++
++  const prevGroup = messageGroup(prev)
++  const curGroup = messageGroup(cur)
++
++  return (
++    (prevGroup === 'model' && TRAIL_BLOCK_GROUPS.has(curGroup)) ||
++    (TRAIL_BLOCK_GROUPS.has(prevGroup) && curGroup === 'model')
++  )
++}
++
+ /**
+  * Whether `cur` renders one blank line above it, given the block rendered
+  * directly above it (`prev`). True only where the visual group changes, and
+diff --git a/ui-tui/src/lib/virtualHeights.ts b/ui-tui/src/lib/virtualHeights.ts
+index 456e8b6d220..fb71f79eb35 100644
+--- a/ui-tui/src/lib/virtualHeights.ts
++++ b/ui-tui/src/lib/virtualHeights.ts
+@@ -1,5 +1,6 @@
+ import { TERMUX_TUI_MODE } from '../config/env.js'
+ import { INLINE_IMAGE_MAX_ROWS } from '../config/limits.js'
++import { boundarySpacerRows, traceSpacerRows } from '../domain/traceSpacing.js'
+ import type { Msg } from '../types.js'
+ 
+ import { transcriptBodyWidth } from './inputMetrics.js'
+@@ -69,9 +70,10 @@ export const wrappedLines = (text: string, width: number, maxLines: number = MAX
+ 
+ // Until an image row mounts and Yoga measures it, assume full-height images,
+ // unless `display.inline_images` is off and none will draw. A row's
+-// attachments sit under its text after a one-row gap.
++// attachments sit under its text after a one-row gap — the gap routes through
++// the trace-spacing lever (domain/traceSpacing.ts) like every other spacer.
+ const imageRows = (msg: Msg, inlineImages: boolean) =>
+-  inlineImages && msg.images?.length ? 1 + msg.images.length * INLINE_IMAGE_MAX_ROWS : 0
++  inlineImages && msg.images?.length ? traceSpacerRows(1) + msg.images.length * INLINE_IMAGE_MAX_ROWS : 0
+ 
+ // Rows whose height doesn't depend on wrapped text; null for the rest.
+ const fixedKindHeight = (msg: Msg, leadGap: boolean, inlineImages: boolean): null | number => {
+@@ -83,13 +85,15 @@ const fixedKindHeight = (msg: Msg, leadGap: boolean, inlineImages: boolean): nul
+     return Math.max(3, (msg.panelData?.sections.length ?? 1) * 2 + 1)
+   }
+ 
++  // TodoPanel: header row + item rows + its trailing spacer (lever-routed).
+   if (msg.kind === 'trail' && msg.todos?.length) {
+-    return msg.todoCollapsedByDefault ? 2 : Math.max(2, msg.todos.length + 2)
++    const gap = traceSpacerRows(1)
++    return msg.todoCollapsedByDefault ? 1 + gap : Math.max(1 + gap, msg.todos.length + 1 + gap)
+   }
+ 
+   // A tool's image: no text line and no gap above it, only its group boundary.
+   if (msg.kind === 'image') {
+-    return inlineImages ? (msg.images?.length ?? 0) * INLINE_IMAGE_MAX_ROWS + (leadGap ? 1 : 0) : 0
++    return inlineImages ? (msg.images?.length ?? 0) * INLINE_IMAGE_MAX_ROWS + traceSpacerRows(leadGap ? 1 : 0) : 0
+   }
+ 
+   return null
+@@ -103,9 +107,11 @@ export const estimatedMsgHeight = (
+     details,
+     inlineImages = true,
+     leadGap = false,
++    boundary = false,
+     thinkingVisible = details,
+     thinkingExpanded = thinkingVisible,
+     toolsVisible = details,
++    toolsExpanded = toolsVisible,
+     userPrompt = '',
+     withSeparator = false
+   }: {
+@@ -113,9 +119,11 @@ export const estimatedMsgHeight = (
+     details: boolean
+     inlineImages?: boolean
+     leadGap?: boolean
++    boundary?: boolean
+     thinkingExpanded?: boolean
+     thinkingVisible?: boolean
+     toolsVisible?: boolean
++    toolsExpanded?: boolean
+     userPrompt?: string
+     withSeparator?: boolean
+   }
+@@ -145,12 +153,21 @@ export const estimatedMsgHeight = (
+     const hasVisibleDetails = hasVisibleTools || hasVisibleThinking
+ 
+     if (hasVisibleDetails) {
++      // A collapsed tools panel (the TOOL_CALLS_COLLAPSED_BY_DEFAULT default)
++      // renders one ▸ Tool calls (N) chevron row, not one row per call —
++      // mirror ToolTrail's openTools seeding so the estimate tracks the
++      // render until Yoga remeasures.
+       h +=
+-        (hasVisibleTools ? (msg.tools?.length ?? 0) : 0) +
++        (hasVisibleTools ? (toolsExpanded ? (msg.tools?.length ?? 0) : 1) : 0) +
+         (hasVisibleThinking ? (thinkingExpanded ? wrappedLines(msg.thinking ?? '', bodyWidth) : 1) : 0)
+ 
+       if (msg.role === 'assistant' && /\S/.test(msg.text)) {
+-        h += 2
++        // F5 (owner-approved, 2026-12-23): the `└─ Response` label row AND its
++        // trailing blank both survive — the label→body boundary is a PROSE
++        // boundary (boundarySpacerRows), so it keeps its stock single separator
++        // even under the trace-spacing lever. Mirrors the render margin on the
++        // Response-label Box in messageLine.tsx so paint and estimate agree.
++        h += 1 + boundarySpacerRows(true, 1)
+       }
+     }
+   }
+@@ -159,9 +176,9 @@ export const estimatedMsgHeight = (
+ 
+   if (msg.role === 'user' || msg.kind === 'diff') {
+     // Top + bottom blank line.
+-    h += 2
++    h += traceSpacerRows(2)
+   } else if (msg.kind === 'slash') {
+-    h++
++    h += traceSpacerRows(1)
+   }
+ 
+   // Group-boundary blank line owned by BlockSlot: model prose, reasoning/tool
+@@ -170,15 +187,23 @@ export const estimatedMsgHeight = (
+   // the previous row (see domain/blockLayout.ts::hasLeadGap) and passes the
+   // result here so the estimate matches the rendered marginTop before Yoga
+   // remeasures. user / diff / slash never set this — they own their margins.
+-  if (leadGap) {
+-    h++
++  //
++  // Boundary-spacing refinement: at a prose↔trail-block boundary (caller
++  // passes `boundary` from domain/blockLayout.ts::isProseTrailBoundary) the
++  // stock single blank is restored even under the trace-spacing lever, in
++  // both directions — the mirror of boundarySpacerRows at the three
++  // MessageLine emission points (trail wrapper, event row, main box).
++  // Interior trail spacers and prose↔prose boundaries stay lever-gated.
++  if (leadGap || boundary) {
++    h += boundarySpacerRows(boundary, leadGap ? 1 : 0)
+   }
+ 
+   // Inter-turn separator above non-first user messages (1 rule row + 1
+-  // top-margin row). The render-side gate is in appLayout.tsx; we trust
++  // top-margin row). The rule row survives the trace-spacing lever; only the
++  // margin row collapses. The render-side gate is in appLayout.tsx; we trust
+   // the caller to pass `withSeparator` only when it matches that gate.
+   if (withSeparator) {
+-    h += 2
++    h += 1 + traceSpacerRows(1)
+   }
+ 
+   return Math.max(1, h)

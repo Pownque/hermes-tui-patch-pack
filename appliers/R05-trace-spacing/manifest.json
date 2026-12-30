@@ -1,0 +1,48 @@
+{
+ "round": "R05-trace-spacing",
+ "title": "trace-spacing compression lever",
+ "order": 5,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/traceSpacing.test.ts",
+   "dst": "ui-tui/src/__tests__/traceSpacing.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/traceSpacing.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/domain/traceSpacing.ts",
+   "dst": "ui-tui/src/domain/traceSpacing.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/domain/traceSpacing.ts"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r05-trace-spacing-modified.patch",
+   "note": "modified tracked files (3): git-apply v1.0.7->live"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/traceSpacing.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/traceSpacing.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/domain/traceSpacing.ts",
+   "payload": "payload/ui-tui/src/domain/traceSpacing.ts"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r05-trace-spacing-modified.patch"
+  },
+  {
+   "type": "grep",
+   "file": "ui-tui/src/domain/traceSpacing.ts",
+   "needle": "COMPACT_TRACE_SPACING",
+   "min": 1
+  }
+ ]
+}

@@ -1,0 +1,179 @@
+diff --git a/gateway/session_queue_batch.py b/gateway/session_queue_batch.py
+index 958536eabfb..488d0e0ba8b 100644
+--- a/gateway/session_queue_batch.py
++++ b/gateway/session_queue_batch.py
+@@ -79,11 +79,27 @@ async def ready_batch(authority, ref, live, pending):
+         return []
+     keys, batch = {}, []
+     size = 0
+-    for row in queued:
++    # The noted tier (Addendum B) can put the claim's head past the seq-first row: compile from
++    # the head the claim will stamp -- the head plus the queued rows after it in seq order,
++    # breaking at the first row that cannot join -- never from the seq-first row, or rows ahead
++    # of the head could never match the store's seq-contiguous sibling selection (``seq > head``
++    # ORDER BY seq): a mismatch answers False and ``_drain`` re-claims the same head forever.
++    # The head seeds the group (``compile_claim`` strips it), so batch ids never reach below the
++    # head -- batching that never spans the tier boundary. Unpromoted, the head IS the seq-first
++    # row and this walk is the old one, byte-identical.
++    from gateway.session_queue_hold import next_queued
++    head = next_queued(pending)
++    for row in sorted((r for r in queued if r['seq'] >= head['seq']), key=lambda r: r['seq']):
+         kind = _kind(live, row)
+         if not kind or row['request_id'] in live.held_requests:
+             break
+         name, key = kind
++        if name == 'prompt' and live.source.platform == Platform.LOCAL:
++            # One message per turn (the owner's model, re-confirmed live 2026-12-29): a queued
++            # LOCAL viewer prompt is never text-joined into another message's execution -- as
++            # head it runs alone, as follower it breaks the batch and waits for its own turn.
++            # Result notes keep their own result<->result batching; native platforms unchanged.
++            break
+         if name not in keys and keys:
+             # A native reply needs its own delivery envelope. Closing a chat also
+             # makes results notes; a disconnected viewer alone does not.
+diff --git a/gateway/session_queue_hold.py b/gateway/session_queue_hold.py
+index 60c721c36cc..339249e75c9 100644
+--- a/gateway/session_queue_hold.py
++++ b/gateway/session_queue_hold.py
+@@ -22,17 +22,27 @@ The hold is in memory: a gateway restart releases it, as it ends the turn the St
+ """
+ from dataclasses import asdict
+ 
++from gateway.session_completion_notes import noted_completion
++
+ 
+ def next_queued(pending):
+-    """Mirror the transactional claim: redirects first, otherwise keep admission order."""
++    """Mirror the transactional claim: redirects first, then completion notes (a child's return
++    takes the next turn ahead of the owner's queued prompts), otherwise keep admission order.
++    The store's head SQL carries the same tier (``_admission_store._NOTED_TIER_SQL``)."""
+     return min((row for row in pending if row['status'] == 'queued'),
+                key=queue_order, default=None)
+ 
+ 
+ def queue_order(row):
+-    """Active rows first, then queued corrections before ordinary messages."""
++    """Active rows first, then queued redirects, then queued automation completions -- a child's
++    return takes the next turn ahead of the owner's queued prompts (Addendum B) -- then ordinary
++    messages; seq within each tier. The claim SQL carries the same tier
++    (``persistence.sqlite.authority._admission_store._NOTED_TIER_SQL``): one decision, two
++    halves -- a head only this mirror can see is refused at the claim (False), which the drain
++    would spin on forever."""
+     queued = row['status'] == 'queued'
+-    return queued, queued and row.get('intent') != 'redirect', row.get('seq', 0)
++    fifo = queued and row.get('intent') != 'redirect'
++    return (queued, fifo, fifo and not noted_completion(row), row.get('seq', 0))
+ 
+ 
+ def holds_head(live, pending, first):
+diff --git a/persistence/sqlite/authority/_admission_store.py b/persistence/sqlite/authority/_admission_store.py
+index af68d5e765d..3d0dd914c71 100644
+--- a/persistence/sqlite/authority/_admission_store.py
++++ b/persistence/sqlite/authority/_admission_store.py
+@@ -45,6 +45,7 @@ from ._runtime import (
+ 
+ __all__ = [
+     "_ANY_HEAD",
++    "_NOTED_TIER_SQL",
+     "_canonical_chain",
+     "admit_session_input",
+     "cancel_session_input",
+@@ -162,6 +163,32 @@ def latest_session_admission(holder, *, session_id: str, payload_marker: str) ->
+ 
+ _ANY_HEAD = object()
+ 
++# The noted tier of the claim head's ordering (Addendum B, Option A): 1 when the row is an
++# automation completion -- a child's return claims the next turn ahead of the owner's queued
++# viewer prompts -- else 0. Mirrors ``gateway.session_completion_notes._noted_descriptor``
++# exactly: ``payload.local_automation_v1`` decides first (its producer alone), else
++# ``payload.native_text_v1.automation`` (plugin cards only). persistence/ cannot import the
++# gateway, so the producer sets are literals here;
++# tests/gateway/test_queue_note_priority.py pins the literals AND the behavior against
++# ``noted_completion`` (drift guard). ``identity`` is the JSON-encoded string array the
++# producers build (``route_wake_identity``: ``json.dumps([producer, key, request_id])``) --
++# the producer is its first element, read under a ``json_valid`` guard so a malformed
++# identity degrades to the ordinary tier instead of failing the claim; ``_producer``
++# tolerates the same shapes in Python. The queue-side mirror is
++# ``gateway.session_queue_hold.queue_order`` -- the two halves are one decision.
++_NOTED_TIER_SQL = """CASE
++  WHEN json_valid(payload_json) = 0 THEN 0
++  WHEN json_extract(payload_json, '$.local_automation_v1') IS NOT NULL THEN
++    COALESCE(CASE WHEN json_valid(CAST(json_extract(payload_json, '$.local_automation_v1.identity') AS TEXT))
++                  THEN json_extract(CAST(json_extract(payload_json, '$.local_automation_v1.identity') AS TEXT), '$[0]')
++             END IN ('async_delegation', 'completion', 'watch_match', 'watch_disabled', 'cron', 'plugin-card'), 0)
++  WHEN json_extract(payload_json, '$.native_text_v1.automation') IS NOT NULL THEN
++    COALESCE(CASE WHEN json_valid(CAST(json_extract(payload_json, '$.native_text_v1.automation.identity') AS TEXT))
++                  THEN json_extract(CAST(json_extract(payload_json, '$.native_text_v1.automation.identity') AS TEXT), '$[0]')
++             END IN ('plugin-card'), 0)
++  ELSE 0
++END"""
++
+ 
+ def claim_session_input(holder, *, epoch: int, session_id: str, gate=None, head=_ANY_HEAD,
+                         batch=()) -> dict[str, Any] | Literal[False] | None:
+@@ -171,7 +198,10 @@ def claim_session_input(holder, *, epoch: int, session_id: str, gate=None, head=
+     validate the row that is now first. The claimed row carries ``queued_owner_epoch``, the ``owner_epoch`` it held
+     while queued. ``batch`` is the exact ordered ids of the queued rows right after ``head`` that start with it at
+     the same generation (one execution); a stale prefix claims nothing and answers False. The claimed head carries
+-    ``batch``, its siblings' claimed rows."""
++    ``batch``, its siblings' claimed rows. Head order: redirects first, then automation
++    completions (``_NOTED_TIER_SQL`` -- a child's return takes the next turn ahead of the
++    owner's queued prompts), then seq; ``session_queue_hold.queue_order`` is the queue-side
++    mirror of that order -- one decision, two halves."""
+     batch = check_batch(head if isinstance(head, str) else None, batch)
+     def write(conn):
+         _epoch(conn, epoch)
+@@ -187,7 +217,8 @@ def claim_session_input(holder, *, epoch: int, session_id: str, gate=None, head=
+         if blocked or workers:
+             return None
+         row = conn.execute("SELECT * FROM session_admissions WHERE target_session_id=? AND status='queued' "
+-                           "ORDER BY (intent='redirect') DESC, seq LIMIT 1", (session_id,)).fetchone()
++                           f"ORDER BY (intent='redirect') DESC, {_NOTED_TIER_SQL} DESC, seq LIMIT 1",
++                           (session_id,)).fetchone()
+         if head is not _ANY_HEAD and (row['admission_id'] if row is not None else None) != head:
+             return False
+         if row is None:
+diff --git a/tests/gateway/test_admission_queue_cap.py b/tests/gateway/test_admission_queue_cap.py
+index edf567070ad..9f09cdc4520 100644
+--- a/tests/gateway/test_admission_queue_cap.py
++++ b/tests/gateway/test_admission_queue_cap.py
+@@ -11,6 +11,14 @@ from persistence.core.errors import AuthorityRefusal
+ from tests.fixtures.storage_holder import raw_holder
+ from tests.gateway.test_session_authority_cancel_settlement import ACTOR, REF, _authority, _submit
+ 
++# Collection-time cache warm (same reason as tests/gateway/test_queue_batch_one_at_a_time.py):
++# the _owner rig's `from gateway import run` pulls in hermes_bootstrap, whose PM payload probe
++# reads <checkout>/../manifest.json -- inside the real Hermes home in a default install, fatal
++# under the per-test home-I/O guard on first in-test import. Pre-importing at collection keeps
++# these rig tests standalone-runnable; test logic is unchanged.
++import gateway.run
++import gateway.session_managed_worker
++
+ 
+ def _seed_full_fifo(authority, principal_id=ACTOR.subject):
+     for n in range(ADMISSION_QUEUE_MAX):
+@@ -80,8 +88,10 @@ async def test_prompt_submit_overflow_wakes_idle_full_local_fifo_and_drains(tmp_
+         })
+         assert reply['error']['data']['reason'] == 'queue_full'
+         assert authority.sessions['chat'].task is not None
+-        await asyncio.wait_for(authority.sessions['chat'].task, 5)
+-        assert executed == ['\n\n'.join(f'r{n}' for n in range(ADMISSION_QUEUE_MAX))]
++        # One message per turn (the owner's model, re-confirmed 2026-12-29): the queued LOCAL
++        # prompts walk as separate executions, never one '\n\n'-joined turn.
++        await asyncio.wait_for(authority.sessions['chat'].task, 30)
++        assert executed == [f'r{n}' for n in range(ADMISSION_QUEUE_MAX)]
+         assert db.admissions.list(session_id='chat') == []
+ 
+         after = await conn.dispatch({
+@@ -160,8 +170,9 @@ async def test_submit_overflow_leaves_a_held_head_queued_but_wakes_past_a_stale_
+             assert len(db.admissions.list(session_id='chat')) == ADMISSION_QUEUE_MAX
+         else:
+             assert task is not None
+-            await asyncio.wait_for(task, 5)
+-            assert executed == ['\n\n'.join(f'r{n}' for n in range(ADMISSION_QUEUE_MAX))]
++            # One message per turn: the stale hold does not batch the FIFO into one joined turn.
++            await asyncio.wait_for(task, 30)
++            assert executed == [f'r{n}' for n in range(ADMISSION_QUEUE_MAX)]
+     finally:
+         close_stores_under(tmp_path)
+ 

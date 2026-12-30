@@ -1,0 +1,242 @@
+diff --git a/ui-tui/src/app/useMainApp.ts b/ui-tui/src/app/useMainApp.ts
+index c9a80b04df9..623baa6049a 100644
+--- a/ui-tui/src/app/useMainApp.ts
++++ b/ui-tui/src/app/useMainApp.ts
+@@ -27,8 +27,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+ import { DASHBOARD_TUI_MODE, NATIVE_MODE, STARTUP_RESUME_ID } from '../config/env.js'
+ import { WHEEL_SCROLL_STEP } from '../config/limits.js'
+ import { RESIZE_COALESCE_MS } from '../config/timing.js'
+-import { hasLeadGap, prevRenderedMsg } from '../domain/blockLayout.js'
+-import { SECTION_NAMES, sectionMode } from '../domain/details.js'
++import { hasLeadGap, isProseTrailBoundary, prevRenderedMsg } from '../domain/blockLayout.js'
++import { effectiveSections, SECTION_NAMES, sectionMode } from '../domain/details.js'
+ import { hasPasteChip } from '../domain/pasteExpand.js'
+ import { composeTabTitle, fmtProjectCwdBranch, shortCwd } from '../domain/paths.js'
+ import { type GatewayClient } from '../gatewayClient.js'
+@@ -48,7 +48,8 @@ import { estimatedMsgHeight, messageHeightKey } from '../lib/virtualHeights.js'
+ import { onUserWidgets } from '../sdk/userWidgets.js'
+ import type { Msg, PanelSection } from '../types.js'
+ 
+-import { applyAgentSnapshot } from './agentRoster.js'
++import { applyAgentSnapshot, pollCrossSessionRosters } from './agentRoster.js'
++import { AGENT_TRACKER_ENABLED } from './agentTrackerStore.js'
+ import { noteLiveSessions } from './backgroundSessionNotices.js'
+ import { clarifySettledRows } from './clarifyTranscript.js'
+ import { createGatewayEventHandler } from './createGatewayEventHandler.js'
+@@ -61,6 +62,7 @@ import { applyLiveSessionRoster, requestLiveSessions } from './liveSessions.js'
+ import { applyControlSnapshot } from './loopStatus.js'
+ import { $overlayState, capturePromptResponseGuard, hasSensitivePrompt, patchOverlayState } from './overlayStore.js'
+ import { $goodVibesTick } from './petFlashStore.js'
++import { PIN_FOLLOW_FRONT_DOOR, pinFollowWatch, startPinFollowPoll } from './pinFollow.js'
+ import { applyProcessSnapshot, type ProcessEntry } from './processRoster.js'
+ import { scrollWithSelectionBy } from './scroll.js'
+ import { respondToServerRequest } from './serverRequestStore.js'
+@@ -169,9 +171,16 @@ const detailsVisibility = (detailsLayoutKey: string, ui: Pick<UiState, 'detailsM
+   const historyThinkingExpanded =
+     thinkingDetailsVisible && (ui.detailsModeCommandOverride || ui.sections.thinking === 'expanded')
+ 
++  // ToolTrail seeds openTools from the RESOLVED tools mode alone (no
++  // commandOverride gate there), so the estimator mirrors that resolution:
++  // an expanded panel counts one row per call; a collapsed one — the
++  // TOOL_CALLS_COLLAPSED_BY_DEFAULT default — counts its single
++  // ▸ Tool calls (N) chevron row.
++  const historyToolsExpanded = toolsDetailsMode === 'expanded'
++
+   const detailsVisible = thinkingDetailsVisible || toolsDetailsVisible
+ 
+-  return { detailsVisible, historyThinkingExpanded, thinkingDetailsVisible, toolsDetailsVisible }
++  return { detailsVisible, historyThinkingExpanded, historyToolsExpanded, thinkingDetailsVisible, toolsDetailsVisible }
+ }
+ 
+ export interface PromptLiveSessionOptions {
+@@ -501,16 +510,25 @@ export function useMainApp(gw: GatewayClient) {
+   )
+ 
+   const detailsLayoutKey = useMemo(() => {
+-    const thinking = sectionMode('thinking', ui.detailsMode, ui.sections, ui.detailsModeCommandOverride)
+-    const tools = sectionMode('tools', ui.detailsMode, ui.sections, ui.detailsModeCommandOverride)
++    // Focus view (/verbose focus on) pins every section hidden — the owner's
++    // Q&A-only transcript rule. Derived here (never stored) so toggling focus off
++    // restores the user's own section resolution untouched. This key also feeds
++    // heightCacheBucket, so flipping focus busts the row-height cache and rows
++    // re-measure against the collapsed layout.
++    const sections = effectiveSections(ui.focusView, ui.sections)
++    const thinking = sectionMode('thinking', ui.detailsMode, sections, ui.detailsModeCommandOverride)
++    const tools = sectionMode('tools', ui.detailsMode, sections, ui.detailsModeCommandOverride)
+ 
+     return `${thinking}:${tools}`
+-  }, [ui.detailsMode, ui.detailsModeCommandOverride, ui.sections])
++  }, [ui.detailsMode, ui.detailsModeCommandOverride, ui.focusView, ui.sections])
+ 
+-  const { detailsVisible, historyThinkingExpanded, thinkingDetailsVisible, toolsDetailsVisible } = detailsVisibility(
+-    detailsLayoutKey,
+-    ui
+-  )
++  const {
++    detailsVisible,
++    historyThinkingExpanded,
++    historyToolsExpanded,
++    thinkingDetailsVisible,
++    toolsDetailsVisible
++  } = detailsVisibility(detailsLayoutKey, ui)
+ 
+   const heightCacheKey = heightCacheBucket(ui, cols, detailsLayoutKey)
+ 
+@@ -535,36 +553,44 @@ export function useMainApp(gw: GatewayClient) {
+   const firstUserIdx = useMemo(() => virtualRows.findIndex(r => r.msg.role === 'user'), [virtualRows])
+ 
+   const estimateRowHeight = useCallback(
+-    (index: number) =>
+-      estimatedMsgHeight(virtualRows[index]!.msg, cols, {
++    (index: number) => {
++      const msg = virtualRows[index]!.msg
++      const prev = prevRenderedMsg(i => virtualRows[i]?.msg, index, {
++        commandOverride: ui.detailsModeCommandOverride,
++        detailsMode: ui.detailsMode,
++        sections: effectiveSections(ui.focusView, ui.sections)
++      })
++
++      return estimatedMsgHeight(msg, cols, {
+         compact: ui.compact,
+         details: detailsVisible,
+         inlineImages: ui.inlineImages,
+-        leadGap: hasLeadGap(
+-          prevRenderedMsg(i => virtualRows[i]?.msg, index, {
+-            commandOverride: ui.detailsModeCommandOverride,
+-            detailsMode: ui.detailsMode,
+-            sections: ui.sections
+-          }),
+-          virtualRows[index]!.msg
+-        ),
++        leadGap: hasLeadGap(prev, msg),
++        // Boundary-spacing refinement: prose↔trail-block boundaries keep the
++        // stock single blank even under the lever; the estimator must mirror
++        // the render row-for-row (domain/traceSpacing.ts::boundarySpacerRows).
++        boundary: isProseTrailBoundary(prev, msg),
+         thinkingExpanded: historyThinkingExpanded,
+         thinkingVisible: thinkingDetailsVisible,
++        toolsExpanded: historyToolsExpanded,
+         toolsVisible: toolsDetailsVisible,
+         userPrompt: ui.theme.brand.prompt,
+-        withSeparator: virtualRows[index]!.msg.role === 'user' && firstUserIdx >= 0 && index > firstUserIdx
+-      }),
++        withSeparator: msg.role === 'user' && firstUserIdx >= 0 && index > firstUserIdx
++      })
++    },
+     [
+       cols,
+       detailsVisible,
+       firstUserIdx,
+       historyThinkingExpanded,
++      historyToolsExpanded,
+       thinkingDetailsVisible,
+       toolsDetailsVisible,
+       ui.compact,
+       ui.inlineImages,
+       ui.detailsMode,
+       ui.detailsModeCommandOverride,
++      ui.focusView,
+       ui.sections,
+       ui.theme.brand.prompt,
+       virtualRows
+@@ -763,6 +789,23 @@ export function useMainApp(gw: GatewayClient) {
+           if (!stopped && result?.sessions) {
+             noteLiveSessions(gw, result.sessions, sys, () => !stopped)
+             applyLiveSessionRoster(result.sessions)
++            // LOCAL PATCH (agent-tracker-individual-rows, 2026-12-23): the
++            // agents pane must show EVERY session's live children as
++            // individual rows — so extend THIS roster refresh (the footer
++            // session list is already in hand; no extra enumeration RPC) to
++            // also poll subagent.list for every OTHER live session. The
++            // attached session is skipped inside the poller (its children
++            // arrive via the subagent.list call above — no double-add).
++            // Gated on the revert lever: gate off = no cross-session RPCs,
++            // the pane renders the delegation feed exactly as before.
++            if (AGENT_TRACKER_ENABLED) {
++              void pollCrossSessionRosters({
++                gw,
++                sessions: result.sessions,
++                attachedSid: getUiState().sid,
++                isCurrent: () => !stopped
++              })
++            }
+           }
+         })
+         .catch(() => {})
+@@ -1418,18 +1461,23 @@ export function useMainApp(gw: GatewayClient) {
+   // resolved to hidden, the only thing ToolTrail will surface is the
+   // floating-alert backstop (errors/warnings).  Mirror that so we don't
+   // render an empty wrapper Box above the streaming area in quiet mode.
++  // Focus view (/verbose focus on) pins every section hidden, collapsing all
++  // four panel gates (and the showProgressArea mirror below) through this same
++  // quiet-mode path — derived, not stored, so focus off restores the user's own.
++  const panelSections = effectiveSections(ui.focusView, ui.sections)
++
+   const anyPanelVisible = SECTION_NAMES.some(
+-    s => sectionMode(s, ui.detailsMode, ui.sections, ui.detailsModeCommandOverride) !== 'hidden'
++    s => sectionMode(s, ui.detailsMode, panelSections, ui.detailsModeCommandOverride) !== 'hidden'
+   )
+ 
+   const thinkingPanelVisible =
+-    sectionMode('thinking', ui.detailsMode, ui.sections, ui.detailsModeCommandOverride) !== 'hidden'
++    sectionMode('thinking', ui.detailsMode, panelSections, ui.detailsModeCommandOverride) !== 'hidden'
+ 
+   const toolsPanelVisible =
+-    sectionMode('tools', ui.detailsMode, ui.sections, ui.detailsModeCommandOverride) !== 'hidden'
++    sectionMode('tools', ui.detailsMode, panelSections, ui.detailsModeCommandOverride) !== 'hidden'
+ 
+   const activityPanelVisible =
+-    sectionMode('activity', ui.detailsMode, ui.sections, ui.detailsModeCommandOverride) !== 'hidden'
++    sectionMode('activity', ui.detailsMode, panelSections, ui.detailsModeCommandOverride) !== 'hidden'
+ 
+   const showProgressArea = useTurnSelector(state =>
+     anyPanelVisible
+@@ -1514,6 +1562,41 @@ export function useMainApp(gw: GatewayClient) {
+     ]
+   )
+ 
++  // LOCAL PATCH (pin-follow, 2026-12-22): front-door pin follower. When the
++  // coordinator-transition guard (or a manual `hermes sessions pin`) moves the front-door
++  // pin, this window follows the new pin automatically — no Ctrl+X hop. A separate ~1s
++  // picker poller (owner-tuned 2026-12-29 for instant follow; was the 5s conservative
++  // option, plan §9): the hot 1.5s roster poller is untouched.
++  // The hop goes through the SAME guarded entry as Ctrl+X (appActions.resumeById → busy
++  // guard + native resumeById); the watcher never touches session.activate/close/delete.
++  // One-word revert: PIN_FOLLOW_FRONT_DOOR = false in src/app/pinFollow.ts.
++  const pinFollowResumeRef = useRef<(id: string) => void>(() => undefined)
++  pinFollowResumeRef.current = appActions.resumeById
++  useEffect(() => {
++    if (!PIN_FOLLOW_FRONT_DOOR) {
++      return
++    }
++    if (!ui.sid || ui.gatewayConnected === false) {
++      return
++    }
++    let stopped = false
++    const stop = startPinFollowPoll({
++      gw,
++      sys,
++      resume: id => {
++        pinFollowResumeRef.current(id)
++      },
++      getSid: () => getUiState().sid,
++      isBusy: () => getUiState().busy,
++      watch: pinFollowWatch,
++      isCurrent: () => !stopped
++    })
++    return () => {
++      stopped = true
++      stop()
++    }
++  }, [gw, sys, ui.sid, ui.gatewayConnected])
++
+   /**
+    * Every keystroke lands here, so this is where attached payloads are
+    * reconciled against the tokens still in the text — deleting an
+@@ -1616,4 +1699,4 @@ export function useMainApp(gw: GatewayClient) {
+   )
+ 
+   return { appActions, appComposer, appProgress, appStatus, appTranscript, gateway }
+-}
++}
+\ No newline at end of file

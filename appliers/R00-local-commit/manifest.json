@@ -1,0 +1,42 @@
+{
+ "round": "R00-local-commit",
+ "title": "local commit 5a8174d688 \u2014 one-message-per-turn for queued LOCAL prompts",
+ "order": 0,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/tests/gateway/test_queue_batch_one_at_a_time.py",
+   "dst": "tests/gateway/test_queue_batch_one_at_a_time.py",
+   "note": "new file (absent in v1.0.7): tests/gateway/test_queue_batch_one_at_a_time.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/gateway/test_queue_note_priority.py",
+   "dst": "tests/gateway/test_queue_note_priority.py",
+   "note": "new file (absent in v1.0.7): tests/gateway/test_queue_note_priority.py"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r00-local-commit-modified.patch",
+   "note": "modified tracked files (4): git-apply v1.0.7->live"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "tests/gateway/test_queue_batch_one_at_a_time.py",
+   "payload": "payload/tests/gateway/test_queue_batch_one_at_a_time.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/gateway/test_queue_note_priority.py",
+   "payload": "payload/tests/gateway/test_queue_note_priority.py"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r00-local-commit-modified.patch"
+  }
+ ]
+}

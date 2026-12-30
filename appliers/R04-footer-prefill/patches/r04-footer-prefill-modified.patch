@@ -1,0 +1,2590 @@
+diff --git a/apps/shared/src/gateway-contract.generated.ts b/apps/shared/src/gateway-contract.generated.ts
+index 0209ec286c1..2283e26605a 100644
+--- a/apps/shared/src/gateway-contract.generated.ts
++++ b/apps/shared/src/gateway-contract.generated.ts
+@@ -1472,6 +1472,45 @@ export interface ConnectorPolicySetResult {
+   revision: string
+   effective: ConnectorPolicyEffectiveUnrestricted | ConnectorPolicyEffectiveDenyAll | ConnectorPolicyEffectiveAllow | ConnectorPolicyEffectiveDeny
+ }
++/** ``delegation.list`` params — all optional; the pane polls with ``{}``. */
++export interface DelegationListParams {
++  profile?: string | null
++  window_hours?: number
++  limit?: number
++}
++export interface DelegationListResult {
++  delegations?: DelegationRow[]
++}
++/** One async delegation inside the tracker window. */
++export interface DelegationRow {
++  delegation_id: string
++  state: string
++  delivery_state: string
++  dispatched_at: number
++  completed_at?: number | null
++  updated_at: number
++  origin_session: string
++  goal?: string
++  transcript_paths?: string[]
++  landed_at?: string | null
++  graded_at?: string | null
++  verdict?: string | null
++  input_tokens?: number | null
++  output_tokens?: number | null
++  final_context_tokens?: number | null
++  tools?: string[] | null
++  children?: DelegationChildRow[] | null
++}
++/** One child task of a fan-out delegation — the INDIVIDUAL-ROWS round (owner directives 2026-12-28 ~23:55 ET, fire #17; authority: ``the-internal-agent-row-individual-display-brief-2026-12-28.md`` R2/R4: every delegated agent renders as its OWN row named by its actual goal; the "{n} parallel subagents: " grouping is removed from the naming scheme entirely). The unit's per-child goals are the record's durable ``goals`` carry sliced by ``task_indexes`` (the same indexing ``failed_delegations_for_ session`` reads): ``task_index`` indexes the WHOLE call's goals, and the wire ships one entry per unit task in unit order. The conditional fields (status/tokens/tools) follow the row-level pattern — absent when the stored result recorded none (an unsettled child ships goal + task_index only; the pane falls back to the unit's state, honest '—' for the rest). */
++export interface DelegationChildRow {
++  task_index: number
++  goal?: string
++  status?: string | null
++  input_tokens?: number | null
++  output_tokens?: number | null
++  final_context_tokens?: number | null
++  tools?: string[] | null
++}
+ /** ``bots/desktop/runtime.py::DesktopStatus`` plus the lease and the profile it speaks for. */
+ export interface DisplayStatus {
+   profile: string
+@@ -2663,7 +2702,7 @@ export interface SubagentListResult {
+   subagents?: SubagentSnapshot[]
+   delegations?: FailedDelegation[]
+ }
+-/** ``methods_subagents._SUBAGENT_SNAPSHOT_FIELDS`` projection of one live child record. */
++/** ``methods_subagents._SUBAGENT_SNAPSHOT_FIELDS`` projection of one live child record, plus the child's RUNNING token counters (``methods_subagents._live_token_usage``). */
+ export interface SubagentSnapshot {
+   subagent_id: string
+   parent_id?: string | null
+@@ -2677,6 +2716,9 @@ export interface SubagentSnapshot {
+   last_tool?: string | null
+   accepting_steer?: boolean | null
+   child_session_id?: string | null
++  input_tokens?: number | null
++  output_tokens?: number | null
++  final_context_tokens?: number | null
+ }
+ /** Lifecycle of one delegated child (``agent/subagents/child_run.py``); ``failed`` / ``error`` / ``timeout`` / ``interrupted`` / ``completed`` are terminal. */
+ export type SubagentStatus = 'queued' | 'running' | 'completed' | 'failed' | 'error' | 'timeout' | 'interrupted'
+@@ -4087,6 +4129,14 @@ export interface SessionEventsStatsResult {
+   max_bytes_per_session: number
+   max_bytes_process: number
+ }
++/** Coordinator transition: move a retiring session's waiting queue to its successor. */
++export interface SessionQueueHandoffParams {
++  retiring_session_id: string
++  successor_session_id: string
++}
++export interface SessionQueueHandoffResult {
++  moved: number
++}
+ /** Needs a ``template`` or ``instructions`` / ``input``; a live ``session_id`` lends its model. */
+ export interface LlmOneshotParams {
+   profile?: string | null
+@@ -5572,6 +5622,17 @@ export interface CanonicalGroupsPeerRegisterParams {
+   grant: string
+   catalog: Record<string, unknown>
+ }
++/** Coordinator transition: hand the retiring session's QUEUED async delegations to its successor. ``retiring_origin`` / ``successor_origin`` are the full origin session keys the caller computed; the bare ids also match records whose dispatcher recorded the parent session. */
++export interface SessionDelegationHandoffParams {
++  retiring_session_id: string
++  successor_session_id: string
++  retiring_origin: string
++  successor_origin: string
++}
++export interface SessionDelegationHandoffResult {
++  moved: number
++  delegation_ids: string[]
++}
+ export interface CanonicalCreateParams {
+   profile?: string | null
+   request_id?: string | null
+@@ -6425,6 +6486,13 @@ export interface GatewayReadyPayload {
+   profile_skins?: Record<string, SkinPayload> | null
+   resumed_handshake?: boolean | null
+ }
++/** ``tui_gateway/engine_tps.py`` — the serving engine's live aggregate decode throughput for the footer's system t/s gauge (owner-approved 2026-12-21). ``active`` is true while the engine is generating; ``tok_s`` is the engine-wide SUM of per-slot decode tokens/sec across ALL slots (never a per-session number), or ``null`` when there is nothing to show (idle with no recent rate, or the engine is unreachable). The footer renders the segment dimmed on the last-known rate when inactive and hides it on ``null`` — it never renders a jarring "0 t/s". The prefill keys (owner-approved 2026-12-23) extend the SAME frame with the engine's prefill ("loading") phase: ``prefill_avg_ms`` is the poller's short rolling average over the last ~10 request samples of ``last_timings .prompt_ms``, ``prefill_last_ms`` the most recent single reading. Both are ``null`` when there is no reading (engine down, never polled, or the last sample gone stale) — the footer hides its prefill segment then, mirroring the t/s segment. */
++export interface EngineTpsPayload {
++  active: boolean
++  tok_s?: number | null
++  prefill_avg_ms?: number | null
++  prefill_last_ms?: number | null
++}
+ /** ``agent/onboarding_record.py::_transition``: the run ``run_id`` stopped being in progress. ``stored_session_id`` is its chat at the compression tip. ``done``: the first-task card was answered; ``skipped``: Skip setup; ``replaced``: a rerun opened a new run; ``deleted``: its chat was deleted. */
+ export interface OnboardingEndedPayload {
+   run_id: string
+@@ -7001,6 +7069,8 @@ export interface RpcMethods {
+   'connectors.tools': { params: ConnectorToolsParams; result: ConnectorToolsResult }
+   /** List/add/remove/pause/resume cron jobs in the (optionally profile-scoped) cron store. */
+   'cron.manage': { params: CronManageParams; result: CronManageResult }
++  /** App-wide read-only delegation feed for the agent-tracker pane: running delegations, anything updated within the window (default 24h), and any undelivered result. Needs no attached session; state.db is opened strictly read-only (mode=ro). */
++  'delegation.list': { params: DelegationListParams; result: DelegationListResult }
+   /** Block/unblock NEW spawns globally (active children keep running); returns the new state. */
+   'delegation.pause': { params: DelegationPauseParams; result: DelegationPauseResult }
+   /** Running subagent tree plus the spawn pause flag and limits. */
+@@ -7325,6 +7395,8 @@ export interface RpcMethods {
+   'session.list': { params: SessionListParams; result: SessionListResult }
+   /** Most recent human-facing session; errors fold into a null session_id. */
+   'session.most_recent': { params: SessionMostRecentParams; result: SessionMostRecentResult }
++  /** Move the retiring session's entire waiting queue (FIFO, one message per envelope) to the successor session; the retiring session's current turn is untouched. Used by the coordinator transition to hand off leftover queued messages. Returns the number of messages moved. */
++  'session.queue.handoff': { params: SessionQueueHandoffParams; result: SessionQueueHandoffResult }
+   /** Redirect the active turn (queued for the next turn while the agent is still building). */
+   'session.redirect': { params: SessionCorrectionParams; result: SessionCorrectionResult }
+   /** Attach to a stored session: reuse it if live here, else lazy / deferred / cold / eager rebuild. */
+@@ -7504,6 +7576,7 @@ export const RPC_METHODS = [
+   'connectors.policy.set',
+   'connectors.tools',
+   'cron.manage',
++  'delegation.list',
+   'delegation.pause',
+   'delegation.status',
+   'diagnostics.share_nous',
+@@ -7666,6 +7739,7 @@ export const RPC_METHODS = [
+   'session.interrupt',
+   'session.list',
+   'session.most_recent',
++  'session.queue.handoff',
+   'session.redirect',
+   'session.resume',
+   'session.save',
+@@ -7812,6 +7886,8 @@ export interface CanonicalRpcMethods {
+   /** The classic CLI's /goal, /subgoal, /loop, /heartbeat manager calls (state writes, the goal judge, quality gates), run by the owner on the session's row. */
+   'session.automation': { params: SessionAutomationParams; result: SessionAutomationResult }
+   'session.create': { params: CanonicalCreateParams; result: CanonicalSnapshot }
++  /** Re-point the retiring coordinator session's QUEUED async delegations at the successor so the runtime-owned drain continues them automatically under the successor (completions route back there). Headless-only verb: the gateway must be restarted with this build; until then the dispatcher answers -32601 and the transition script falls back to settle+stage. Returns the moved count and ids. */
++  'session.delegation.handoff': { params: SessionDelegationHandoffParams; result: SessionDelegationHandoffResult }
+   /** Drop this connection's subscription; a stale subscription id answers detached=false. end_reason (snake_case): the viewer is closing the conversation; the last viewer leaving an idle local session ends its row with that reason. */
+   'session.detach': { params: SessionDetachParams; result: SessionDetachResult }
+   'session.events.since': { params: CanonicalEventsParams; result: CanonicalEventsResult }
+@@ -7889,6 +7965,7 @@ export const CANONICAL_RPC_METHODS = [
+   'session.account_usage',
+   'session.automation',
+   'session.create',
++  'session.delegation.handoff',
+   'session.detach',
+   'session.events.since',
+   'session.export',
+@@ -8018,6 +8095,8 @@ export interface BackendGatewayEventMap {
+   'display.lease': DisplayLeasePayload
+   /** This profile's screen started or stopped (also for transitions made outside hermes serve). */
+   'display.status': DisplayStatusPayload
++  /** Live engine-wide aggregate decode tokens/sec plus the rolling prefill average for the footer system gauges. */
++  'engine.tps': EngineTpsPayload
+   /** A session-level failure outside a turn (agent init, model switch, compression, resume). */
+   error: ErrorPayload
+   /** The account service wants a browser challenge cleared before the free-tier token exchange (broadcast); the desktop loads ``url`` in a hidden window. */
+@@ -8170,6 +8249,7 @@ export const GATEWAY_EVENT_TYPES = [
+   'display.install.log',
+   'display.lease',
+   'display.status',
++  'engine.tps',
+   'error',
+   'free_tier.challenge',
+   'gateway.ready',
+diff --git a/apps/shared/src/gateway-contract.openrpc.json b/apps/shared/src/gateway-contract.openrpc.json
+index 5b1af693ef9..efe9b5e9e50 100644
+--- a/apps/shared/src/gateway-contract.openrpc.json
++++ b/apps/shared/src/gateway-contract.openrpc.json
+@@ -762,6 +762,24 @@
+         }
+       }
+     },
++    {
++      "name": "delegation.list",
++      "summary": "App-wide read-only delegation feed for the agent-tracker pane: running delegations, anything updated within the window (default 24h), and any undelivered result. Needs no attached session; state.db is opened strictly read-only (mode=ro).",
++      "params": [
++        {
++          "name": "params",
++          "schema": {
++            "$ref": "#/components/schemas/DelegationListParams"
++          }
++        }
++      ],
++      "result": {
++        "name": "result",
++        "schema": {
++          "$ref": "#/components/schemas/DelegationListResult"
++        }
++      }
++    },
+     {
+       "name": "delegation.pause",
+       "summary": "Block/unblock NEW spawns globally (active children keep running); returns the new state.",
+@@ -3678,6 +3696,24 @@
+         }
+       }
+     },
++    {
++      "name": "session.queue.handoff",
++      "summary": "Move the retiring session's entire waiting queue (FIFO, one message per envelope) to the successor session; the retiring session's current turn is untouched. Used by the coordinator transition to hand off leftover queued messages. Returns the number of messages moved.",
++      "params": [
++        {
++          "name": "params",
++          "schema": {
++            "$ref": "#/components/schemas/SessionQueueHandoffParams"
++          }
++        }
++      ],
++      "result": {
++        "name": "result",
++        "schema": {
++          "$ref": "#/components/schemas/SessionQueueHandoffResult"
++        }
++      }
++    },
+     {
+       "name": "session.redirect",
+       "summary": "Redirect the active turn (queued for the next turn while the agent is still building).",
+@@ -18115,6 +18151,133 @@
+         "title": "CurrentSubscription",
+         "type": "object"
+       },
++      "DelegationChildRow": {
++        "additionalProperties": false,
++        "description": "One child task of a fan-out delegation \u2014 the INDIVIDUAL-ROWS round\n(owner directives 2026-12-28 ~23:55 ET, fire #17; authority:\n``the-internal-agent-row-individual-display-brief-2026-12-28.md`` R2/R4: every\ndelegated agent renders as its OWN row named by its actual goal; the\n\"{n} parallel subagents: \" grouping is removed from the naming scheme\nentirely). The unit's per-child goals are the record's durable ``goals``\ncarry sliced by ``task_indexes`` (the same indexing ``failed_delegations_for_\nsession`` reads): ``task_index`` indexes the WHOLE call's goals, and the\nwire ships one entry per unit task in unit order. The conditional fields\n(status/tokens/tools) follow the row-level pattern \u2014 absent when the\nstored result recorded none (an unsettled child ships goal + task_index\nonly; the pane falls back to the unit's state, honest '\u2014' for the rest).",
++        "properties": {
++          "task_index": {
++            "title": "Task Index",
++            "type": "integer"
++          },
++          "goal": {
++            "default": "",
++            "title": "Goal",
++            "type": "string"
++          },
++          "status": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Status"
++          },
++          "input_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Input Tokens"
++          },
++          "output_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Output Tokens"
++          },
++          "final_context_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Final Context Tokens"
++          },
++          "tools": {
++            "anyOf": [
++              {
++                "items": {
++                  "type": "string"
++                },
++                "type": "array"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Tools"
++          }
++        },
++        "required": [
++          "task_index"
++        ],
++        "title": "DelegationChildRow",
++        "type": "object"
++      },
++      "DelegationListParams": {
++        "additionalProperties": false,
++        "description": "``delegation.list`` params \u2014 all optional; the pane polls with ``{}``.",
++        "properties": {
++          "profile": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Profile"
++          },
++          "window_hours": {
++            "default": 24.0,
++            "title": "Window Hours",
++            "type": "number"
++          },
++          "limit": {
++            "default": 50,
++            "title": "Limit",
++            "type": "integer"
++          }
++        },
++        "title": "DelegationListParams",
++        "type": "object"
++      },
++      "DelegationListResult": {
++        "additionalProperties": false,
++        "properties": {
++          "delegations": {
++            "items": {
++              "$ref": "#/components/schemas/DelegationRow"
++            },
++            "title": "Delegations",
++            "type": "array"
++          }
++        },
++        "title": "DelegationListResult",
++        "type": "object"
++      },
+       "DelegationPauseParams": {
+         "additionalProperties": false,
+         "properties": {
+@@ -18153,6 +18316,172 @@
+         "title": "DelegationPauseResult",
+         "type": "object"
+       },
++      "DelegationRow": {
++        "additionalProperties": false,
++        "description": "One async delegation inside the tracker window.",
++        "properties": {
++          "delegation_id": {
++            "title": "Delegation Id",
++            "type": "string"
++          },
++          "state": {
++            "title": "State",
++            "type": "string"
++          },
++          "delivery_state": {
++            "title": "Delivery State",
++            "type": "string"
++          },
++          "dispatched_at": {
++            "title": "Dispatched At",
++            "type": "number"
++          },
++          "completed_at": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Completed At"
++          },
++          "updated_at": {
++            "title": "Updated At",
++            "type": "number"
++          },
++          "origin_session": {
++            "title": "Origin Session",
++            "type": "string"
++          },
++          "goal": {
++            "default": "",
++            "title": "Goal",
++            "type": "string"
++          },
++          "transcript_paths": {
++            "items": {
++              "type": "string"
++            },
++            "title": "Transcript Paths",
++            "type": "array"
++          },
++          "landed_at": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Landed At"
++          },
++          "graded_at": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Graded At"
++          },
++          "verdict": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Verdict"
++          },
++          "input_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Input Tokens"
++          },
++          "output_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Output Tokens"
++          },
++          "final_context_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Final Context Tokens"
++          },
++          "tools": {
++            "anyOf": [
++              {
++                "items": {
++                  "type": "string"
++                },
++                "type": "array"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Tools"
++          },
++          "children": {
++            "anyOf": [
++              {
++                "items": {
++                  "$ref": "#/components/schemas/DelegationChildRow"
++                },
++                "type": "array"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Children"
++          }
++        },
++        "required": [
++          "delegation_id",
++          "state",
++          "delivery_state",
++          "dispatched_at",
++          "updated_at",
++          "origin_session"
++        ],
++        "title": "DelegationRow",
++        "type": "object"
++      },
+       "DelegationStatusResult": {
+         "additionalProperties": false,
+         "properties": {
+@@ -19955,6 +20284,57 @@
+         "title": "EmptyResult",
+         "type": "object"
+       },
++      "EngineTpsPayload": {
++        "additionalProperties": false,
++        "description": "``tui_gateway/engine_tps.py`` \u2014 the serving engine's live aggregate decode\nthroughput for the footer's system t/s gauge (owner-approved 2026-12-21).\n\n``active`` is true while the engine is generating; ``tok_s`` is the\nengine-wide SUM of per-slot decode tokens/sec across ALL slots (never a\nper-session number), or ``null`` when there is nothing to show (idle with\nno recent rate, or the engine is unreachable). The footer renders the\nsegment dimmed on the last-known rate when inactive and hides it on\n``null`` \u2014 it never renders a jarring \"0 t/s\".\n\nThe prefill keys (owner-approved 2026-12-23) extend the SAME frame with the\nengine's prefill (\"loading\") phase: ``prefill_avg_ms`` is the poller's short\nrolling average over the last ~10 request samples of ``last_timings\n.prompt_ms``, ``prefill_last_ms`` the most recent single reading. Both are\n``null`` when there is no reading (engine down, never polled, or the last\nsample gone stale) \u2014 the footer hides its prefill segment then, mirroring\nthe t/s segment.",
++        "properties": {
++          "active": {
++            "title": "Active",
++            "type": "boolean"
++          },
++          "tok_s": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Tok S"
++          },
++          "prefill_avg_ms": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Prefill Avg Ms"
++          },
++          "prefill_last_ms": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Prefill Last Ms"
++          }
++        },
++        "required": [
++          "active"
++        ],
++        "title": "EngineTpsPayload",
++        "type": "object"
++      },
+       "ErrorPayload": {
+         "additionalProperties": false,
+         "description": "Session-level error event (``tui_gateway/session_registry.py`` and pre-turn refusals).",
+@@ -42074,6 +42454,58 @@
+         "title": "SessionCwdSetResult",
+         "type": "object"
+       },
++      "SessionDelegationHandoffParams": {
++        "additionalProperties": false,
++        "description": "Coordinator transition: hand the retiring session's QUEUED async delegations to its\nsuccessor. ``retiring_origin`` / ``successor_origin`` are the full origin session keys the\ncaller computed; the bare ids also match records whose dispatcher recorded the parent session.",
++        "properties": {
++          "retiring_session_id": {
++            "title": "Retiring Session Id",
++            "type": "string"
++          },
++          "successor_session_id": {
++            "title": "Successor Session Id",
++            "type": "string"
++          },
++          "retiring_origin": {
++            "title": "Retiring Origin",
++            "type": "string"
++          },
++          "successor_origin": {
++            "title": "Successor Origin",
++            "type": "string"
++          }
++        },
++        "required": [
++          "retiring_session_id",
++          "successor_session_id",
++          "retiring_origin",
++          "successor_origin"
++        ],
++        "title": "SessionDelegationHandoffParams",
++        "type": "object"
++      },
++      "SessionDelegationHandoffResult": {
++        "additionalProperties": false,
++        "properties": {
++          "moved": {
++            "title": "Moved",
++            "type": "integer"
++          },
++          "delegation_ids": {
++            "items": {
++              "type": "string"
++            },
++            "title": "Delegation Ids",
++            "type": "array"
++          }
++        },
++        "required": [
++          "moved",
++          "delegation_ids"
++        ],
++        "title": "SessionDelegationHandoffResult",
++        "type": "object"
++      },
+       "SessionDeleteParams": {
+         "additionalProperties": false,
+         "description": "``session_id`` is the STORED id.",
+@@ -43435,6 +43867,40 @@
+         "title": "SessionPruneResult",
+         "type": "object"
+       },
++      "SessionQueueHandoffParams": {
++        "additionalProperties": false,
++        "description": "Coordinator transition: move a retiring session's waiting queue to its successor.",
++        "properties": {
++          "retiring_session_id": {
++            "title": "Retiring Session Id",
++            "type": "string"
++          },
++          "successor_session_id": {
++            "title": "Successor Session Id",
++            "type": "string"
++          }
++        },
++        "required": [
++          "retiring_session_id",
++          "successor_session_id"
++        ],
++        "title": "SessionQueueHandoffParams",
++        "type": "object"
++      },
++      "SessionQueueHandoffResult": {
++        "additionalProperties": false,
++        "properties": {
++          "moved": {
++            "title": "Moved",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "moved"
++        ],
++        "title": "SessionQueueHandoffResult",
++        "type": "object"
++      },
+       "SessionReclaimedPayload": {
+         "additionalProperties": false,
+         "description": "``session_lifecycle._announce_session_reclaimed`` (broadcast).",
+@@ -48951,7 +49417,7 @@
+       },
+       "SubagentSnapshot": {
+         "additionalProperties": false,
+-        "description": "``methods_subagents._SUBAGENT_SNAPSHOT_FIELDS`` projection of one live child record.",
++        "description": "``methods_subagents._SUBAGENT_SNAPSHOT_FIELDS`` projection of one live child record,\nplus the child's RUNNING token counters (``methods_subagents._live_token_usage``).",
+         "properties": {
+           "subagent_id": {
+             "title": "Subagent Id",
+@@ -49087,6 +49553,42 @@
+             ],
+             "default": null,
+             "title": "Child Session Id"
++          },
++          "input_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Input Tokens"
++          },
++          "output_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Output Tokens"
++          },
++          "final_context_tokens": {
++            "anyOf": [
++              {
++                "type": "integer"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "default": null,
++            "title": "Final Context Tokens"
+           }
+         },
+         "required": [
+@@ -55482,6 +55984,24 @@
+         }
+       }
+     },
++    {
++      "name": "session.delegation.handoff",
++      "summary": "Re-point the retiring coordinator session's QUEUED async delegations at the successor so the runtime-owned drain continues them automatically under the successor (completions route back there). Headless-only verb: the gateway must be restarted with this build; until then the dispatcher answers -32601 and the transition script falls back to settle+stage. Returns the moved count and ids.",
++      "params": [
++        {
++          "name": "params",
++          "schema": {
++            "$ref": "#/components/schemas/SessionDelegationHandoffParams"
++          }
++        }
++      ],
++      "result": {
++        "name": "result",
++        "schema": {
++          "$ref": "#/components/schemas/SessionDelegationHandoffResult"
++        }
++      }
++    },
+     {
+       "name": "session.detach",
+       "summary": "Drop this connection's subscription; a stale subscription id answers detached=false. end_reason (snake_case): the viewer is closing the conversation; the last viewer leaving an idle local session ends its row with that reason.",
+@@ -56388,6 +56908,18 @@
+         }
+       ]
+     },
++    {
++      "name": "engine.tps",
++      "summary": "Live engine-wide aggregate decode tokens/sec plus the rolling prefill average for the footer system gauges.",
++      "params": [
++        {
++          "name": "payload",
++          "schema": {
++            "$ref": "#/components/schemas/EngineTpsPayload"
++          }
++        }
++      ]
++    },
+     {
+       "name": "error",
+       "summary": "A session-level failure outside a turn (agent init, model switch, compression, resume).",
+diff --git a/tui_gateway/contracts/events.py b/tui_gateway/contracts/events.py
+index 7cc3b890d6e..16a35e56d1e 100644
+--- a/tui_gateway/contracts/events.py
++++ b/tui_gateway/contracts/events.py
+@@ -87,6 +87,35 @@ event("gateway.ready", GatewayReadyPayload,
+ event("skin.changed", SkinPayload,
+       doc="The active skin moved (name switch or live colour edit); repaint from this palette.")
+ 
++class EngineTpsPayload(Payload):
++    """``tui_gateway/engine_tps.py`` — the serving engine's live aggregate decode
++    throughput for the footer's system t/s gauge (owner-approved 2026-12-21).
++
++    ``active`` is true while the engine is generating; ``tok_s`` is the
++    engine-wide SUM of per-slot decode tokens/sec across ALL slots (never a
++    per-session number), or ``null`` when there is nothing to show (idle with
++    no recent rate, or the engine is unreachable). The footer renders the
++    segment dimmed on the last-known rate when inactive and hides it on
++    ``null`` — it never renders a jarring "0 t/s".
++
++    The prefill keys (owner-approved 2026-12-23) extend the SAME frame with the
++    engine's prefill ("loading") phase: ``prefill_avg_ms`` is the poller's short
++    rolling average over the last ~10 request samples of ``last_timings
++    .prompt_ms``, ``prefill_last_ms`` the most recent single reading. Both are
++    ``null`` when there is no reading (engine down, never polled, or the last
++    sample gone stale) — the footer hides its prefill segment then, mirroring
++    the t/s segment.
++    """
++
++    active: bool
++    tok_s: float | None = None
++    prefill_avg_ms: float | None = None
++    prefill_last_ms: float | None = None
++
++
++event("engine.tps", EngineTpsPayload,
++      doc="Live engine-wide aggregate decode tokens/sec plus the rolling prefill average for the footer system gauges.")
++
+ 
+ class SetupReadyPayload(OpenPayload):
+     """``hermes_cli/free_tier_bootstrap.py::SetupRecord.as_payload``."""
+diff --git a/ui-tui/src/__tests__/appChromeStatusRule.test.tsx b/ui-tui/src/__tests__/appChromeStatusRule.test.tsx
+index a7dded419ad..6b3f428bca7 100644
+--- a/ui-tui/src/__tests__/appChromeStatusRule.test.tsx
++++ b/ui-tui/src/__tests__/appChromeStatusRule.test.tsx
+@@ -98,6 +98,40 @@ const findElementWithText = (node: ReactNodeLike, needle: string): ElementWithPr
+   return textContent(node).includes(needle) ? node : null
+ }
+ 
++// Walk the element tree collecting [element, direct-text] pairs. Direct text =
++// the element's OWN string children only (nested elements excluded), so a
++// segment's leading ' │ ' separator is matched apart from its value span.
++// Pins that footer separators never carry the dim state (owner 2026-12-24).
++const collectDirectTexts = (
++  node: ReactNodeLike,
++  out: Array<[ElementWithProps, string]> = []
++): Array<[ElementWithProps, string]> => {
++  if (node === null || node === undefined || typeof node === 'boolean') {
++    return out
++  }
++
++  if (Array.isArray(node)) {
++    for (const child of node) {
++      collectDirectTexts(child, out)
++    }
++
++    return out
++  }
++
++  if (!isElement(node)) {
++    return out
++  }
++
++  const kids = node.props.children
++  const direct = (Array.isArray(kids) ? kids : [kids])
++    .filter((c): c is string | number => typeof c === 'string' || typeof c === 'number')
++    .map(String)
++    .join('')
++  out.push([node, direct])
++
++  return collectDirectTexts(kids, out)
++}
++
+ const baseProps = {
+   bgCount: 0,
+   busy: false,
+@@ -105,13 +139,11 @@ const baseProps = {
+   cwdLabel: '~/repo',
+   liveSessionCount: 0,
+   model: 'opus-4.8',
+-  sessionStartedAt: null,
+   status: 'ready',
+   statusColor: DEFAULT_THEME.color.ok,
+   t: DEFAULT_THEME,
+   turnStartedAt: null,
+-  usage: { context_max: 200_000, context_percent: 25, context_used: 50_000, total: 50_000 },
+-  voiceLabel: ''
++  usage: { context_max: 200_000, context_percent: 25, context_used: 50_000, total: 50_000 }
+ }
+ 
+ describe('StatusRule model label', () => {
+@@ -130,22 +162,25 @@ describe('StatusRule model label', () => {
+ })
+ 
+ describe('StatusRule session title', () => {
+-  it('marks only estimated context occupancy at every visible width', () => {
++  it('marks only the estimated context percent — the window-size label is exact', () => {
+     for (const cols of [80, 120, 200]) {
+       for (const estimated of [true, false]) {
+         const text = textContent(
+           StatusRule({
+             ...baseProps,
+             cols,
+-            statusBarFields: new Set(['context_detail']),
+             usage: { ...baseProps.usage, context_estimated: estimated }
+           })
+         )
+ 
+-        const context = text.match(/(~?\d+(?:\.\d+)?k(?:\/\d+k| tok))/)?.[1]
++        const context = text.match(/(~?\d+)%/)?.[1]
+ 
+-        expect(context, `context must render at ${cols} columns`).toBeTruthy()
++        expect(context, `context percent must render at ${cols} columns`).toBeTruthy()
+         expect(context?.startsWith('~')).toBe(estimated)
++        // 2026-12-15: the numerical usage is gone; the window-size label in
++        // front of the bar anchors the read-out and never carries `~`.
++        expect(text).toContain('200k')
++        expect(text).not.toContain('~200k')
+       }
+     }
+   })
+@@ -174,22 +209,24 @@ describe('StatusRule session title', () => {
+ })
+ 
+ describe('StatusRule background-subagent indicator', () => {
+-  it('renders ⛓ N on a wide terminal when subagents are running', () => {
++  // 2026-12-21 (owner): the ⛓ count segment was removed. The dim resume hint
++  // ("resumes when N subagents finish") stays as the idle reassurance.
++  it('never renders the ⛓ count segment, even with subagents running', () => {
+     const element = StatusRule({
+       ...baseProps,
+       usage: { ...baseProps.usage, active_subagents: 3 }
+     })
+ 
+-    expect(textContent(element)).toContain('⛓ 3')
++    expect(textContent(element)).not.toContain('⛓')
+   })
+ 
+-  it('omits the segment when no subagents are running', () => {
++  it('renders the resume hint in place of the removed count segment', () => {
+     const element = StatusRule({
+       ...baseProps,
+-      usage: { ...baseProps.usage, active_subagents: 0 }
++      usage: { ...baseProps.usage, active_subagents: 3 }
+     })
+ 
+-    expect(textContent(element)).not.toContain('⛓')
++    expect(textContent(element)).toContain('resumes when 3 subagents finish')
+   })
+ 
+   it('spells out the auto-resume hint when idle with subagents in flight', () => {
+@@ -218,10 +255,10 @@ describe('StatusRule background-subagent indicator', () => {
+     expect(textContent(element)).not.toContain('resumes when')
+   })
+ 
+-  it('drops the subagent segment before the bg segment on a narrow terminal', () => {
+-    // cols=44 is below the subagents breakpoint (92) but the bg breakpoint
+-    // (88) too — both gone. Assert the lower-priority subagent indicator is
+-    // not shown when space is tight even with a live count.
++  it('drops the resume hint on a narrow terminal even with a live count', () => {
++    // cols=44 is below every tail breakpoint; the width-budgeted resume hint
++    // must drop rather than truncate (the ⛓ segment it replaced is gone for
++    // good — owner request 2026-12-21).
+     const element = StatusRule({
+       ...baseProps,
+       cols: 44,
+@@ -229,7 +266,10 @@ describe('StatusRule background-subagent indicator', () => {
+       usage: { ...baseProps.usage, active_subagents: 2 }
+     })
+ 
+-    expect(textContent(element)).not.toContain('⛓')
++    const rendered = textContent(element)
++
++    expect(rendered).not.toContain('⛓')
++    expect(rendered).not.toContain('resumes when')
+   })
+ })
+ 
+@@ -245,13 +285,11 @@ describe('StatusRule session count click target', () => {
+       liveSessionCount: 1,
+       model: 'kimi-k2.6',
+       onSessionCountClick: openSwitcher,
+-      sessionStartedAt: null,
+       status: 'ready',
+       statusColor: DEFAULT_THEME.color.ok,
+       t: DEFAULT_THEME,
+       turnStartedAt: null,
+-      usage: { total: 0 },
+-      voiceLabel: ''
++      usage: { total: 0 }
+     })
+ 
+     const clickableSessionCount = findClickableWithText(element, '1 session')
+@@ -259,9 +297,34 @@ describe('StatusRule session count click target', () => {
+     expect(clickableSessionCount).not.toBeNull()
+     clickableSessionCount!.props.onClick!({ stopImmediatePropagation: vi.fn() })
+     expect(openSwitcher).toHaveBeenCalledOnce()
++    // 2026-12-15: the count is pinned to the essential row — right of the
++    // status slot, left of the model segment (textContent() flattens in
++    // render order, so these indexOf comparisons ARE the order assertion).
++    const rendered = textContent(element)
++
++    expect(rendered.indexOf('ready')).toBeLessThan(rendered.indexOf('1 session'))
++    expect(rendered.indexOf('1 session')).toBeLessThan(rendered.indexOf('kimi'))
+   })
+ 
+-  it('keeps status + model and drops the low-value tail on a narrow terminal', () => {
++  it('keeps the session count visible while a turn is running', () => {
++    const element = StatusRule({
++      ...baseProps,
++      busy: true,
++      liveSessionCount: 2,
++      onSessionCountClick: vi.fn(),
++      turnStartedAt: Date.now() - 5_000
++    })
++
++    const rendered = textContent(element)
++
++    // The busy slot widening must not shed the pinned session count — it
++    // stays right of the status word and left of model.
++    expect(rendered).toContain('running')
++    expect(rendered.indexOf('2 sessions')).toBeGreaterThan(rendered.indexOf('running'))
++    expect(rendered.indexOf('2 sessions')).toBeLessThan(rendered.indexOf('opus 4.8'))
++  })
++
++  it('pins the session count between status and model on a narrow terminal', () => {
+     const element = StatusRule({
+       bgCount: 0,
+       busy: false,
+@@ -270,7 +333,6 @@ describe('StatusRule session count click target', () => {
+       liveSessionCount: 3,
+       model: 'opus-4.8',
+       onSessionCountClick: vi.fn(),
+-      sessionStartedAt: Date.now() - 60_000,
+       status: 'ready',
+       statusColor: DEFAULT_THEME.color.ok,
+       t: DEFAULT_THEME,
+@@ -283,8 +345,7 @@ describe('StatusRule session count click target', () => {
+         input: 0,
+         output: 0,
+         total: 50_000
+-      },
+-      voiceLabel: 'voice off'
++      }
+     })
+ 
+     const rendered = textContent(element)
+@@ -292,8 +353,39 @@ describe('StatusRule session count click target', () => {
+     // Must-keep essentials survive intact …
+     expect(rendered).toContain('ready')
+     expect(rendered).toContain('opus 4.8')
+-    // … while the low-value tail (session count) is dropped, not truncated.
+-    expect(rendered).not.toContain('3 sessions')
++    // … the pinned session count sits right of status, left of model (moved
++    // out of the sheddable tail 2026-12-15), and the low-value tail still
++    // drops rather than truncating.
++    expect(rendered.indexOf('3 sessions')).toBeGreaterThan(rendered.indexOf('ready'))
++    expect(rendered.indexOf('3 sessions')).toBeLessThan(rendered.indexOf('opus 4.8'))
++  })
++})
++
++describe('StatusRule context read-out', () => {
++  it('anchors the bar with the window size, not the used/max numbers', () => {
++    const element = StatusRule({ ...baseProps })
++    const rendered = textContent(element)
++
++    // 2026-12-15 (owner): the numerical usage (50k/200k) is removed — the
++    // bar + percent carry usage, and the size label anchors the window in
++    // front of the bar.
++    expect(rendered).toContain('200k')
++    expect(rendered).not.toContain('50k')
++    const sizeIdx = rendered.indexOf('200k')
++    const barIdx = rendered.indexOf('[█')
++
++    expect(sizeIdx).toBeGreaterThan(-1)
++    expect(barIdx).toBeGreaterThan(sizeIdx)
++  })
++
++  it('keeps the size label when the bar is dropped on a narrow terminal', () => {
++    const element = StatusRule({ ...baseProps, cols: 44 })
++    const rendered = textContent(element)
++
++    // compactCtx drops the bar entirely; the size label stays as the
++    // context read-out (2026-12-15).
++    expect(rendered).toContain('200k')
++    expect(rendered).not.toContain('[█')
+   })
+ })
+ 
+@@ -311,10 +403,10 @@ describe('StatusRule credits notice render priority', () => {
+     expect(rendered).not.toContain('ready')
+     // … but model + context stay visible.
+     expect(rendered).toContain('opus 4.8')
+-    expect(rendered).toContain('50k')
++    expect(rendered).toContain('200k')
+   })
+ 
+-  it('busy wins: the FaceTicker shows, the notice is hidden mid-turn', () => {
++  it('busy wins: the running word shows, the notice is hidden mid-turn', () => {
+     const element = StatusRule({
+       ...baseProps,
+       busy: true,
+@@ -326,7 +418,8 @@ describe('StatusRule credits notice render priority', () => {
+ 
+     // Notice must NOT render while busy.
+     expect(rendered).not.toContain('⚠ 90% used')
+-    // Model still visible.
++    // The busy slot is the plain `running` word (local patch); model stays.
++    expect(rendered).toContain('running')
+     expect(rendered).toContain('opus 4.8')
+   })
+ })
+@@ -366,10 +459,11 @@ describe('StatusRule battery indicator', () => {
+   })
+ })
+ 
+-describe('StatusRule idle-since read-out', () => {
+-  // The IdleSince component uses hooks, so it can't be invoked outside a
+-  // renderer — assert on the element tree instead (same reason the duration
+-  // tests don't check SessionDuration's text).
++describe('StatusRule removed segments (owner request 2026-12-21)', () => {
++  // The idle-since clock, the session-duration segment, the voice indicator
++  // and the ⛓ subagent count were all removed by owner request. These pins
++  // keep them gone; the busy elapsed tail (SessionDuration) is the one clock
++  // that stays.
+   const findComponentByName = (node: ReactNodeLike, name: string): ElementWithProps | null => {
+     if (node === null || node === undefined || typeof node === 'boolean') {
+       return null
+@@ -398,61 +492,117 @@ describe('StatusRule idle-since read-out', () => {
+     return findComponentByName(node.props.children, name)
+   }
+ 
+-  it('shows time since the last final agent response when idle', () => {
+-    const endedAt = Date.now() - 42_000
+-
+-    const element = StatusRule({
+-      ...baseProps,
+-      lastTurnEndedAt: endedAt,
+-      sessionStartedAt: Date.now() - 60_000
+-    })
+-
+-    const idle = findComponentByName(element, 'IdleSince')
++  it('renders no idle-since read-out on the idle face', () => {
++    const element = StatusRule({ ...baseProps })
+ 
+-    expect(idle).not.toBeNull()
+-    expect(idle!.props.endedAt).toBe(endedAt)
++    expect(findComponentByName(element, 'IdleSince')).toBeNull()
++    expect(textContent(element)).not.toContain('✓')
+   })
+ 
+-  it('is hidden while a turn is busy', () => {
+-    const element = StatusRule({
+-      ...baseProps,
+-      busy: true,
+-      lastTurnEndedAt: Date.now() - 42_000,
+-      turnStartedAt: Date.now()
+-    })
++  it('keeps the busy elapsed clock (SessionDuration) mounted mid-turn', () => {
++    const startedAt = Date.now() - 30_000
++    const element = StatusRule({ ...baseProps, busy: true, turnStartedAt: startedAt })
+ 
+-    expect(findComponentByName(element, 'IdleSince')).toBeNull()
++    const elapsed = findComponentByName(element, 'SessionDuration')
++
++    expect(elapsed).not.toBeNull()
++    expect(elapsed!.props.startedAt).toBe(startedAt)
+   })
+ 
+-  it('is hidden before the first turn completes', () => {
+-    const element = StatusRule({
+-      ...baseProps,
+-      lastTurnEndedAt: null,
+-      sessionStartedAt: Date.now() - 60_000
+-    })
++  it('renders no session-duration segment on the idle face', () => {
++    const element = StatusRule({ ...baseProps })
+ 
+-    expect(findComponentByName(element, 'IdleSince')).toBeNull()
++    expect(findComponentByName(element, 'SessionDuration')).toBeNull()
+   })
+ })
+ 
+-describe('StatusRule perf read-outs (cache hit / latency / tps)', () => {
++describe('StatusRule perf read-outs (engine tps / cache hit / latency)', () => {
+   const perfUsage = {
+     ...baseProps.usage,
+     avg_latency_s: 3.2,
++    // 2026-12-21: the per-session rolling average is DEAD in the footer — the
++    // t/s segment is fed exclusively by the `engineTps` prop (the gateway's
++    // engine.tps poller). This key must never surface again.
+     avg_tps: 50.4,
+     cache_hit_pct: 87,
+     calls: 4,
+     input: 1000,
+     output: 500
+   }
++  const engineGenerating = { active: true, tokS: 50.4, prefillAvgMs: 4200, prefillLastMs: 3800, updatedAt: Date.now() }
++  const engineIdle = { active: false, tokS: 120.6, prefillAvgMs: 230, prefillLastMs: 180, updatedAt: Date.now() }
++  const engineNoReading = { active: false, tokS: null, prefillAvgMs: null, prefillLastMs: null, updatedAt: null }
+ 
+-  it('renders all three segments on a wide terminal', () => {
+-    const element = StatusRule({ ...baseProps, cols: 160, usage: perfUsage })
++  it('renders the engine tps, latency and pinned cache-hit on a wide terminal', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: engineGenerating, usage: perfUsage })
+     const rendered = textContent(element)
+ 
++    expect(rendered).toContain('↑ 50 t/s')
+     expect(rendered).toContain('◎ 87%')
+     expect(rendered).toContain('◷ 3.2s')
+-    expect(rendered).toContain('↑ 50 t/s')
++  })
++
++  it('ignores usage.avg_tps — the per-session read-out is gone (Type 1 swap)', () => {
++    // avg_tps: 50.4 sits in perfUsage; with no engine frame the segment must
++    // stay hidden rather than falling back to the session average.
++    const element = StatusRule({ ...baseProps, cols: 160, usage: perfUsage })
++
++    expect(textContent(element)).not.toContain('t/s')
++  })
++
++  it('dims the last-known rate while the engine is idle', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: engineIdle, usage: perfUsage })
++
++    expect(textContent(element)).toContain('↑ 121 t/s')
++    const tpsNode = findElementWithText(element, 't/s')
++
++    expect(tpsNode).not.toBeNull()
++    expect(tpsNode!.props.dim).toBe(true)
++  })
++
++  it('renders bright while the engine generates', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: engineGenerating, usage: perfUsage })
++    const tpsNode = findElementWithText(element, 't/s')
++
++    expect(tpsNode).not.toBeNull()
++    expect(tpsNode!.props.dim).toBeFalsy()
++  })
++
++  it('hides the segment when there is no reading — engine down or never polled', () => {
++    const down = StatusRule({ ...baseProps, cols: 160, engineTps: engineNoReading, usage: perfUsage })
++    const neverPolled = StatusRule({ ...baseProps, cols: 160, usage: perfUsage })
++
++    expect(textContent(down)).not.toContain('t/s')
++    expect(textContent(neverPolled)).not.toContain('t/s')
++  })
++
++  it('never renders a jarring "0 t/s"', () => {
++    const zero = StatusRule({
++      ...baseProps,
++      cols: 160,
++      engineTps: { active: true, tokS: 0, prefillAvgMs: null, prefillLastMs: null, updatedAt: Date.now() }
++    })
++
++    expect(textContent(zero)).not.toContain('t/s')
++    expect(textContent(zero)).not.toContain('0 t/s')
++  })
++
++  it('pins cache-hit to the right of the context bar, ahead of the tail', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: engineGenerating, usage: perfUsage })
++    const rendered = textContent(element)
++
++    // 2026-12-21: cache-hit (◎ N%) moved out of the shed-tail into the pinned
++    // context area — it renders directly right of `200k [█░░░] 25%`. Engine
++    // t/s still leads the budgeted tail, latency behind it.
++    const barIdx = rendered.indexOf('[█')
++    const cacheIdx = rendered.indexOf('◎ 87%')
++    const tpsIdx = rendered.indexOf('↑ 50 t/s')
++    const latencyIdx = rendered.indexOf('◷ 3.2s')
++
++    expect(barIdx).toBeGreaterThan(-1)
++    expect(cacheIdx).toBeGreaterThan(barIdx)
++    expect(tpsIdx).toBeGreaterThan(cacheIdx)
++    expect(latencyIdx).toBeGreaterThan(tpsIdx)
+   })
+ 
+   it('self-hides when the server omits the keys', () => {
+@@ -468,6 +618,7 @@ describe('StatusRule perf read-outs (cache hit / latency / tps)', () => {
+     const element = StatusRule({
+       ...baseProps,
+       cols: 160,
++      engineTps: engineGenerating,
+       statusBarFields: new Set(['model', 'context_pct', 'cache_hit']),
+       usage: perfUsage
+     })
+@@ -475,7 +626,11 @@ describe('StatusRule perf read-outs (cache hit / latency / tps)', () => {
+     const rendered = textContent(element)
+ 
+     expect(rendered).toContain('◎ 87%')
++    // The size label follows the context_pct gate (2026-12-15).
++    expect(rendered).toContain('200k')
+     expect(rendered).not.toContain('◷')
++    // The engine t/s obeys the same gate: 'tps' absent from the set hides it
++    // even with a live frame.
+     expect(rendered).not.toContain('t/s')
+   })
+ 
+@@ -490,3 +645,154 @@ describe('StatusRule perf read-outs (cache hit / latency / tps)', () => {
+     expect(textContent(element)).not.toContain('weekly-digest')
+   })
+ })
++
++describe('StatusRule prefill gauge (engine prompt-processing average)', () => {
++  // The engine cell (prefill owner-approved 2026-12-23; combined into ONE
++  // cell with t/s owner 2026-12-24) rides the SAME engine.tps frame and
++  // mirrors bright / dim / hidden together.
++  const warmEngine = { active: false, tokS: 120.6, prefillAvgMs: 230, prefillLastMs: 180, updatedAt: Date.now() }
++  const coldEngine = { active: true, tokS: 50.4, prefillAvgMs: 4200, prefillLastMs: 6509, updatedAt: Date.now() }
++  const noPrefillReading = { active: false, tokS: 120.6, prefillAvgMs: null, prefillLastMs: null, updatedAt: Date.now() }
++
++  it('renders the engine cell with prefill FIRST (causal order), then t/s', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: coldEngine, usage: baseProps.usage })
++    const rendered = textContent(element)
++
++    expect(rendered).toContain('↑ 50 t/s')
++    expect(rendered).toContain('⇤ 4.2s')
++    // ONE cell, prefill first (owner 2026-12-24): prompt-processing time reads
++    // before decode rate because prefill happens first. Joined with ' · '.
++    expect(rendered.indexOf('⇤ 4.2s')).toBeLessThan(rendered.indexOf('↑ 50 t/s'))
++    expect(rendered).toContain('⇤ 4.2s · ↑ 50 t/s')
++  })
++
++  it('formats every reading in seconds — decimal only when needed', () => {
++    const warm = StatusRule({ ...baseProps, cols: 160, engineTps: warmEngine, usage: baseProps.usage })
++    const rendered = textContent(warm)
++
++    // 230 ms reads as 0.2s (owner 2026-12-24): one unit, fewer columns.
++    expect(rendered).toContain('⇤ 0.2s')
++    expect(rendered).not.toContain('230 ms')
++  })
++
++  it('drops the decimal on whole seconds and floors tiny readings at 0.1s', () => {
++    const whole = StatusRule({
++      ...baseProps,
++      cols: 160,
++      engineTps: { active: true, tokS: 50.4, prefillAvgMs: 2000, prefillLastMs: 2000, updatedAt: Date.now() },
++      usage: baseProps.usage
++    })
++    const tiny = StatusRule({
++      ...baseProps,
++      cols: 160,
++      engineTps: { active: true, tokS: 50.4, prefillAvgMs: 42, prefillLastMs: 42, updatedAt: Date.now() },
++      usage: baseProps.usage
++    })
++
++    expect(textContent(whole)).toContain('⇤ 2s')
++    expect(textContent(tiny)).toContain('⇤ 0.1s')
++  })
++
++  it('dims the last-known average while the engine is idle', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: warmEngine, usage: baseProps.usage })
++    const prefillNode = findElementWithText(element, '⇤ 0.2s')
++
++    expect(prefillNode).not.toBeNull()
++    expect(prefillNode!.props.dim).toBe(true)
++  })
++
++  it('renders bright while the engine generates', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: coldEngine, usage: baseProps.usage })
++    const prefillNode = findElementWithText(element, '⇤ 4.2s')
++
++    expect(prefillNode).not.toBeNull()
++    expect(prefillNode!.props.dim).toBeFalsy()
++  })
++
++  it('hides the segment when there is no prefill reading', () => {
++    const down = StatusRule({ ...baseProps, cols: 160, engineTps: noPrefillReading, usage: baseProps.usage })
++    const neverPolled = StatusRule({ ...baseProps, cols: 160, usage: baseProps.usage })
++
++    expect(textContent(down)).not.toContain('⇤')
++    expect(textContent(neverPolled)).not.toContain('⇤')
++  })
++
++  it('never renders a jarring zero', () => {
++    const zero = StatusRule({
++      ...baseProps,
++      cols: 160,
++      engineTps: { active: true, tokS: 50.4, prefillAvgMs: 0, prefillLastMs: 0, updatedAt: Date.now() }
++    })
++
++    expect(textContent(zero)).not.toContain('⇤')
++    expect(textContent(zero)).not.toContain('0 ms')
++  })
++
++  it('sheds with the tail on terminals too narrow for the t/s tier', () => {
++    // Below the tps width breakpoint (110 cols) the whole perf pair hides —
++    // the gauge slots into the budgeted-tail shed system like the others.
++    const narrow = StatusRule({ ...baseProps, cols: 100, engineTps: coldEngine, usage: baseProps.usage })
++
++    expect(textContent(narrow)).not.toContain('⇤')
++    expect(textContent(narrow)).not.toContain('t/s')
++  })
++
++  it('honors the display.status_bar.fields gate with t/s', () => {
++    const element = StatusRule({
++      ...baseProps,
++      cols: 160,
++      engineTps: coldEngine,
++      statusBarFields: new Set(['model', 'context_pct']),
++      usage: baseProps.usage
++    })
++
++    // 'tps' absent from the set hides the pair together.
++    expect(textContent(element)).not.toContain('⇤')
++    expect(textContent(element)).not.toContain('t/s')
++  })
++})
++
++describe('footer separator dim scope (owner field test 2026-12-24)', () => {
++  // The owner's rule: a footer separator bar is NEVER dimmed — only the value
++  // right of it may dim. The engine cell dims while the engine is idle and the
++  // resume hint dims while idle with work in flight; both separators stay bright.
++  const idleEngine = { active: false, tokS: 120.6, prefillAvgMs: 230, prefillLastMs: 180, updatedAt: Date.now() }
++
++  it('engine cell: the value dims while idle, the leading separator never does', () => {
++    const element = StatusRule({ ...baseProps, cols: 160, engineTps: idleEngine, usage: baseProps.usage })
++
++    // The idle mirror state is unchanged: the VALUE still dims…
++    const value = findElementWithText(element, '⇤ 0.2s')
++
++    expect(value).not.toBeNull()
++    expect(value!.props.dim).toBe(true)
++
++    // …while the cell's leading ' │ ' carries no dim of its own.
++    const sep = collectDirectTexts(element).find(
++      ([el, direct]) => direct === ' │ ' && textContent(el).includes('⇤')
++    )
++
++    expect(sep).toBeDefined()
++    expect(sep![0].props.dim).toBeFalsy()
++  })
++
++  it('resume hint: the idle value dims, the separator stays bright', () => {
++    const element = StatusRule({
++      ...baseProps,
++      cols: 160,
++      usage: { ...baseProps.usage, active_subagents: 1 }
++    })
++
++    const value = findElementWithText(element, '↩ resumes when subagent finishes')
++
++    expect(value).not.toBeNull()
++    expect(value!.props.dim).toBe(true)
++
++    const sep = collectDirectTexts(element).find(
++      ([el, direct]) => direct === ' │ ' && textContent(el).includes('↩ resumes')
++    )
++
++    expect(sep).toBeDefined()
++    expect(sep![0].props.dim).toBeFalsy()
++  })
++})
+diff --git a/ui-tui/src/__tests__/createGatewayEventHandler.test.ts b/ui-tui/src/__tests__/createGatewayEventHandler.test.ts
+index 719583e4d93..38fb2a86d84 100644
+--- a/ui-tui/src/__tests__/createGatewayEventHandler.test.ts
++++ b/ui-tui/src/__tests__/createGatewayEventHandler.test.ts
+@@ -8,12 +8,15 @@ import {
+ } from '../app/connectionOperationStore.js'
+ import { createGatewayEventHandler } from '../app/createGatewayEventHandler.js'
+ import { createServerRequestHandler } from '../app/createServerRequestHandler.js'
++import { getEngineTps, resetEngineTps } from '../app/engineTpsStore.js'
+ import { getOverlayState, patchOverlayState, resetOverlayState } from '../app/overlayStore.js'
++import { resetBubbleLedger } from '../app/pendingBubbles.js'
+ import { resetServerRequestsForTests } from '../app/serverRequestStore.js'
+ import { turnController } from '../app/turnController.js'
+ import { getTurnState, resetTurnState } from '../app/turnStore.js'
+ import { getUiState, patchUiState, resetUiState } from '../app/uiStore.js'
+ import { ZERO } from '../domain/usage.js'
++import { messages } from '../i18n/runtime.js'
+ import { estimateTokensRough } from '../lib/text.js'
+ import type { Msg } from '../types.js'
+ 
+@@ -91,6 +94,7 @@ describe('createGatewayEventHandler', () => {
+     resetTurnState()
+     resetServerRequestsForTests()
+     resetConnectionOperationsForTests()
++    resetEngineTps()
+     turnController.fullReset()
+     patchUiState({ showReasoning: true })
+   })
+@@ -1096,6 +1100,59 @@ describe('createGatewayEventHandler', () => {
+     }
+   })
+ 
++  it('routes engine.tps frames into the engine tps store (session-less)', () => {
++    const handle = createGatewayEventHandler(buildCtx([]))
++
++    // The poller's frames carry NO session_id — the engine-wide gauge must
++    // land even while a session sid is set (the sid filter only drops frames
++    // that name a DIFFERENT session).
++    patchUiState({ sid: 'owner' })
++
++    handle({ payload: { active: true, tok_s: 264.9 }, type: 'engine.tps' } as any)
++    expect(getEngineTps()).toMatchObject({ active: true, tokS: 264.9 })
++    expect(getEngineTps().updatedAt).toBeTypeOf('number')
++
++    // The same frame carries the prefill gauge (owner-approved 2026-12-23):
++    // the rolling average of the engine's prompt-processing time + the last
++    // single reading.
++    handle({
++      payload: { active: true, tok_s: 264.9, prefill_avg_ms: 4200.5, prefill_last_ms: 3800.25 },
++      type: 'engine.tps'
++    } as any)
++    expect(getEngineTps()).toMatchObject({
++      active: true,
++      tokS: 264.9,
++      prefillAvgMs: 4200.5,
++      prefillLastMs: 3800.25
++    })
++
++    // A frame WITHOUT the prefill keys (an older gateway) blanks them — never
++    // a stale average carried over from a previous frame.
++    handle({ payload: { active: false, tok_s: 120.5 }, type: 'engine.tps' } as any)
++    expect(getEngineTps()).toMatchObject({ active: false, tokS: 120.5, prefillAvgMs: null, prefillLastMs: null })
++
++    // Engine-down frame: no reading → the footer hides the segment.
++    handle({ payload: { active: false, tok_s: null, prefill_avg_ms: null, prefill_last_ms: null }, type: 'engine.tps' } as any)
++    expect(getEngineTps()).toMatchObject({ active: false, tokS: null, prefillAvgMs: null, prefillLastMs: null })
++  })
++
++  it('tolerates malformed engine.tps payloads without crashing or faking a rate', () => {
++    const handle = createGatewayEventHandler(buildCtx([]))
++
++    // Non-numeric tok_s / prefill readings → null (never a NaN leaking into
++    // the footer).
++    handle({
++      payload: { active: 'yes', tok_s: 'fast', prefill_avg_ms: 'slow', prefill_last_ms: {} },
++      type: 'engine.tps'
++    } as any)
++    expect(getEngineTps()).toMatchObject({ active: false, tokS: null, prefillAvgMs: null, prefillLastMs: null })
++
++    // Missing payload → the store is left untouched.
++    const before = getEngineTps()
++    handle({ type: 'engine.tps' } as any)
++    expect(getEngineTps()).toBe(before)
++  })
++
+   it('infers polarity from the OSC-10 foreground only when the answer is decisive', async () => {
+     const { polarityBackgroundFromForeground } = await import('../app/createGatewayEventHandler.js')
+ 
+@@ -2408,3 +2465,109 @@ describe('createGatewayEventHandler', () => {
+     })
+   })
+ })
++
++describe('gateway-injected automation wakes', () => {
++  // The owner-reported wall (2026-12-20): the gateway admits a background
++  // completion — a delegation batch report, a process result — as an automation
++  // row whose text is the raw model-facing report, and stamps the turn's
++  // compact card on message.start (gateway/session_automation.py
++  // admission_display: "a viewer that did not submit the turn ... paints the
++  // same header the submitting surface would"). The live transcript must
++  // project the started row the way the hydration path projects the persisted
++  // row — one dim ◈ event line, never the raw wall.
++  const WALL = `[ASYNC DELEGATION BATCH COMPLETE — deleg_757f9a72]\n${'report body line. '.repeat(120)}`
++  const queuedRow = {
++    admission_id: 'adm-wall',
++    input_id: 'inp-wall',
++    status: 'queued',
++    target_session_id: 'focused',
++    target_profile_home: '',
++    user: WALL
++  }
++  const startedRow = { ...queuedRow, status: 'started' }
++
++  const emitFrames = (appended: Msg[], frames: Array<[string, unknown]>) => {
++    const onEvent = createGatewayEventHandler(buildCtx(appended))
++
++    patchUiState({ sid: 'focused', info: { model: 'test', skills: {}, tools: {} } as any })
++
++    for (const [type, payload] of frames) {
++      onEvent({ type, payload, session_id: 'focused' } as any)
++    }
++  }
++
++  beforeEach(() => {
++    resetOverlayState()
++    resetUiState()
++    resetTurnState()
++    resetServerRequestsForTests()
++    resetConnectionOperationsForTests()
++    resetBubbleLedger()
++    turnController.fullReset()
++  })
++
++  it('paints a delegation wake as one dim event line from its card, never the raw report', () => {
++    const appended: Msg[] = []
++
++    emitFrames(appended, [
++      ['session.info', { pending_submissions: [{ ...queuedRow, automation: true }] }],
++      [
++        'message.start',
++        {
++          display_kind: 'async_delegation_complete',
++          display_text: 'Subagent Task Completed: fix the glow',
++          text: WALL
++        }
++      ],
++      ['session.info', { pending_submissions: [{ ...startedRow, automation: true }] }]
++    ])
++
++    expect(appended.some(msg => msg.role === 'user')).toBe(false)
++    expect(appended).toHaveLength(1)
++    expect(appended[0]).toMatchObject({
++      kind: 'event',
++      role: 'system',
++      text: 'Subagent Task Completed: fix the glow'
++    })
++  })
++
++  it('falls back to one generic background line when the wake card was missed', () => {
++    const appended: Msg[] = []
++
++    emitFrames(appended, [
++      ['session.info', { pending_submissions: [{ ...queuedRow, automation: true }] }],
++      ['session.info', { pending_submissions: [{ ...startedRow, automation: true }] }]
++    ])
++
++    expect(appended.some(msg => msg.role === 'user')).toBe(false)
++    expect(appended).toHaveLength(1)
++    expect(appended[0]).toMatchObject({
++      kind: 'event',
++      role: 'system',
++      text: messages().libText.messages.backgroundWorkFinished
++    })
++  })
++
++  it('paints nothing at all for a display-hidden wake row', () => {
++    const appended: Msg[] = []
++
++    emitFrames(appended, [
++      ['session.info', { pending_submissions: [{ ...queuedRow, automation: true, display_kind: 'hidden' }] }],
++      ['session.info', { pending_submissions: [{ ...startedRow, automation: true, display_kind: 'hidden' }] }]
++    ])
++
++    expect(appended).toHaveLength(0)
++  })
++
++  it('still paints a typed busy-time admission as the user bubble it is', () => {
++    const appended: Msg[] = []
++
++    emitFrames(appended, [
++      ['session.info', { pending_submissions: [queuedRow] }],
++      ['session.info', { pending_submissions: [startedRow] }]
++    ])
++
++    expect(appended).toHaveLength(1)
++    expect(appended[0]).toMatchObject({ role: 'user', text: WALL })
++  })
++})
+diff --git a/ui-tui/src/app/createGatewayEventHandler.ts b/ui-tui/src/app/createGatewayEventHandler.ts
+index b018f3a71a2..8ff7ab1574c 100644
+--- a/ui-tui/src/app/createGatewayEventHandler.ts
++++ b/ui-tui/src/app/createGatewayEventHandler.ts
+@@ -17,6 +17,7 @@ import type { UsageLimit } from '@hermes/shared/plan-usage'
+ import { STARTUP_IMAGE, STARTUP_QUERY } from '../config/env.js'
+ import { STREAM_BATCH_MS } from '../config/timing.js'
+ import { buildSetupRequiredSections, setupRequiredTitle } from '../content/setup.js'
++import { type AutomationStartCard, projectPendingStartRow } from '../domain/messages.js'
+ import { mergeUsage, usageFromTick } from '../domain/usage.js'
+ import { t } from '../i18n/runtime.js'
+ import { billingDialogCopy, usageLimitDialog } from '../lib/billingDialog.js'
+@@ -33,6 +34,7 @@ import type { Msg, SubagentProgress } from '../types.js'
+ 
+ import { applyConnectionRequest, applyConnectionUpdate } from './connectionOperationStore.js'
+ import { applyDelegationStatus, getDelegationState } from './delegationStore.js'
++import { patchEngineTps } from './engineTpsStore.js'
+ import { createBillingVerificationPresenter, createFreeTierChallengePresenter } from './gatewayBrowserLinks.js'
+ import {
+   fenceLifecycleEvent,
+@@ -674,11 +676,18 @@ function applyDeferredPickOutcome(
+ 
+ interface SessionInfoSinks {
+   appendMessage: (msg: Msg) => void
++  /** Consume the automation card if it names this row's text (the closure's
++   * automationStartCard): only the row the card was stamped for may borrow its
++   * compact title. */
++  takeAutomationCard?: (text: string) => AutomationStartCard | null
+   setHistoryItems: GatewayEventHandlerContext['transcript']['setHistoryItems']
+   setStatus: (status: string) => void
+ }
+ 
+-function applySessionInfo(payload: unknown, { appendMessage, setHistoryItems, setStatus }: SessionInfoSinks): void {
++function applySessionInfo(
++  payload: unknown,
++  { appendMessage, setHistoryItems, setStatus, takeAutomationCard }: SessionInfoSinks
++): void {
+   const current = getUiState().info
+   const incoming = payload as SessionInfo | undefined
+ 
+@@ -696,9 +705,18 @@ function applySessionInfo(payload: unknown, { appendMessage, setHistoryItems, se
+   // authority starts it, so it lands after the previous assistant reply.
+   for (const started of newlyStartedRows(current?.pending_submissions, incoming.pending_submissions)) {
+     markBubbleShown(started.input_id)
+-    // Submitted here: show it as it was typed, chips and their sections.
+-    const pastes = started.user ? takePastes(started.user) : undefined
+-    appendMessage({ role: 'user', text: pastes?.display ?? started.user, ...(pastes && { pastes: pastes.pastes }) })
++    // A gateway-injected wake is machinery, not something typed: project it
++    // through the same display metadata the hydration path applies to the
++    // persisted row — one dim event line, never the raw model-facing report.
++    const projected = projectPendingStartRow(started, takeAutomationCard?.(started.user))
++
++    if (projected === undefined) {
++      // Submitted here: show it as it was typed, chips and their sections.
++      const pastes = started.user ? takePastes(started.user) : undefined
++      appendMessage({ role: 'user', text: pastes?.display ?? started.user, ...(pastes && { pastes: pastes.pastes }) })
++    } else if (projected) {
++      appendMessage(projected)
++    }
+   }
+ 
+   // A replayed snapshot can be the only terminal signal after reconnect.
+@@ -872,6 +890,24 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
+   let thinkingStatusTimer: null | ReturnType<typeof setTimeout> = null
+   let startupPromptSubmitted = false
+ 
++  // The compact card the authority stamps on an automation turn's message.start
++  // (gateway/session_automation.py admission_display): the header the submitting
++  // surface would paint. Kept for the started row that borrows its title; an
++  // ordinary turn's message.start carries no card and clears it.
++  let automationStartCard: null | AutomationStartCard = null
++
++  const takeAutomationCard = (text: string) => {
++    const card = automationStartCard
++
++    if (!card || card.text !== text) {
++      return null
++    }
++
++    automationStartCard = null
++
++    return card
++  }
++
+   // Request IDs of clarify prompts we've already flushed to the transcript as
+   // an abandoned-prompt record, so the tool.complete and message.complete
+   // paths can't both persist the same prompt twice.
+@@ -1288,13 +1324,31 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
+ 
+         return
+ 
++      case 'engine.tps':
++        // Live engine-wide aggregate decode t/s → footer system gauge. The
++        // payload is session-less; the sid filter above lets it through. The
++        // same frame carries the prefill ("loading") gauge: the rolling
++        // average of the engine's prompt-processing time beside t/s
++        // (owner-approved 2026-12-23).
++        if (ev.payload) {
++          patchEngineTps({
++            active: ev.payload.active === true,
++            tokS: typeof ev.payload.tok_s === 'number' ? ev.payload.tok_s : null,
++            prefillAvgMs: typeof ev.payload.prefill_avg_ms === 'number' ? ev.payload.prefill_avg_ms : null,
++            prefillLastMs: typeof ev.payload.prefill_last_ms === 'number' ? ev.payload.prefill_last_ms : null,
++            updatedAt: Date.now()
++          })
++        }
++
++        return
++
+       case 'free_tier.challenge':
+         showChallenge(ev.payload)
+ 
+         return
+ 
+       case 'session.info':
+-        applySessionInfo(ev.payload, { appendMessage, setHistoryItems, setStatus })
++        applySessionInfo(ev.payload, { appendMessage, setHistoryItems, setStatus, takeAutomationCard })
+ 
+         return
+ 
+@@ -1346,11 +1400,16 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
+ 
+         return
+ 
+-      case 'message.start':
++      case 'message.start': {
++        // An automation turn carries its compact card here (kind + one-line
++        // title); an ordinary turn carries none. Keep it for the started row
++        // that borrows the title (see takeAutomationCard).
++        automationStartCard = ev.payload?.display_kind ? ev.payload : null
+         resetAgentsNudgeTurnState()
+         turnController.startMessage()
+ 
+         return
++      }
+       case 'status.update': {
+         const p = ev.payload
+ 
+@@ -1819,15 +1878,26 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
+         }
+ 
+         const text = String(ev.payload.text ?? '').trim()
+-
+-        if (!text) {
++        // LIVE-TOKEN FIX (owner ask #2, 2026-12-26): the old guard dropped
++        // EVERY text-less frame whole — including usage updates (token totals
++        // without narration), so a live row could not learn its totals until
++        // subagent.complete. Upsert when the frame carries usage; notes still
++        // advance on real text only (a usage-only frame must not inject an
++        // empty note).
++        const hasUsage =
++          ev.payload.input_tokens != null ||
++          ev.payload.output_tokens != null ||
++          ev.payload.reasoning_tokens != null ||
++          ev.payload.api_calls != null
++
++        if (!text && !hasUsage) {
+           return
+         }
+ 
+         turnController.upsertSubagent(
+           ev.payload,
+           c => ({
+-            notes: pushNote(c.notes, text),
++            ...(text ? { notes: pushNote(c.notes, text) } : {}),
+             status: keepTerminalElseRunning(c.status)
+           }),
+           { createIfMissing: false }
+diff --git a/ui-tui/src/components/appChrome.tsx b/ui-tui/src/components/appChrome.tsx
+index 57ed2e6ec97..26273e50404 100644
+--- a/ui-tui/src/components/appChrome.tsx
++++ b/ui-tui/src/components/appChrome.tsx
+@@ -2,13 +2,13 @@ import { Box, type ScrollBoxHandle, stringWidth, Text } from '@hermes/ink'
+ import { compactNumber } from '@hermes/shared/format'
+ import type { Usage } from '@hermes/shared/gateway-events'
+ import { useStore } from '@nanostores/react'
+-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
++import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+ import unicodeSpinners from 'unicode-animations'
+ 
+ import { $delegationState } from '../app/delegationStore.js'
++import { type EngineTpsState } from '../app/engineTpsStore.js'
+ import type { BatteryInfo, IndicatorStyle, Notice } from '../app/interfaces.js'
+ import { $isStatusRuleOccluded } from '../app/overlayStore.js'
+-import { useTurnSelector } from '../app/turnStore.js'
+ import { DEV_CREDITS_MODE } from '../config/env.js'
+ import { faces } from '../content/faces.js'
+ import { VERBS } from '../content/verbs.js'
+@@ -16,7 +16,6 @@ import { fmtDuration } from '../domain/messages.js'
+ import { promptCacheLive, promptCacheTimeLeft, promptCacheWidestTimeLeft } from '../domain/usage.js'
+ import { stickyPromptFromViewport } from '../domain/viewport.js'
+ import { messages, t as tr } from '../i18n/runtime.js'
+-import { buildSubagentTree, treeTotals, widthByDepth } from '../lib/subagentTree.js'
+ import { useScrollbarSnapshot, useViewportSnapshot } from '../lib/viewportStore.js'
+ import type { Theme } from '../theme.js'
+ import type { Msg } from '../types.js'
+@@ -26,6 +25,11 @@ import { scrollbarColors } from './overlayPrimitives.js'
+ const FACE_TICK_MS = 2500
+ const HEART_COLORS = ['#ff5fa2', '#ff4d6d']
+ 
++// Local patch (2026-12-04): the busy slot is a plain `running` word in this
++// blue instead of the face+verb ticker — the ticker was the widest element on
++// the status rule (frame + 14-col padded verb) and carried no information.
++const RUNNING_BLUE = '#61afef'
++
+ // Keep verb segment width stable so status-bar content to the right doesn't
+ // jitter when the ticker rotates between short/long verbs.
+ export const VERB_PAD_LEN = VERBS.reduce((max, v) => Math.max(max, v.length), 0) + 1 // + ellipsis
+@@ -136,6 +140,9 @@ export const busyIndicatorWidth = (style: IndicatorStyle, hasDuration: boolean):
+   return indicatorFrameWidth(style) + verb + duration
+ }
+ 
++// Superseded in StatusRule by the local `running` patch (2026-12-04) — no
++// longer rendered. Kept because padVerb/VERB_PAD_LEN are exported and still
++// exercised by statusBarTicker.test.ts.
+ function FaceTicker({
+   color,
+   startedAt,
+@@ -335,10 +342,15 @@ export function statusRuleWidths(cols: number, cwdLabel: string, minLeftContent
+ }
+ 
+ // Progressive disclosure for the status rule's lower-priority tail segments.
+-// As the terminal narrows we shed the least important pieces first (cost →
+-// bg → voice → compressions → duration → context bar), and below the bar
+-// breakpoint the context read-out collapses to a bare token count. Status and
+-// model are never gated here — they're guaranteed room by `statusRuleWidths`.
++// As the terminal narrows the tail sheds from its low-priority end first and
++// t/s is the last segment to go (it leads the chain); below the bar
++// breakpoint the context read-out collapses to the window-size label (`200k`).
++// Status and model are never gated here — they're guaranteed room by
++// `statusRuleWidths`. The visual context bar is pinned to the essential row
++// instead (2026-12-05 swap); cache-hit joined it there (2026-12-21), and the
++// duration / idle-since / voice / subagent-count segments were removed by
++// owner request — the `duration` breakpoint still gates the prompt-cache
++// read-out, the rest of the table is the historical width vocabulary.
+ export interface StatusBarSegments {
+   bar: boolean
+   bg: boolean
+@@ -370,62 +382,23 @@ export function statusBarSegments(cols: number): StatusBarSegments {
+ }
+ 
+ function SpawnHud({ t }: { t: Theme }) {
+-  // Tight HUD that only appears when the session is actually fanning out.
+-  // Colour escalates to warn/error as depth or concurrency approaches the cap.
++  // Item 4 (agent-viewer-pass-3, 2026-12-24): the depth (`d{depth}/{maxDepth}`)
++  // and concurrency (`⚡{widest}/{maxConc}{+extra}`) badges MOVED OUT of this
++  // footer status rule INTO the AgentTrackerPane title bar (owner decision
++  // ~18:38: "both badges move, nothing removed" — the ⚡ active>0 render
++  // condition and the warn/atCap escalation live on inside spawnBadgeModel,
++  // which the pane header now reads). The footer keeps the paused piece of the
++  // SAME model, so the two surfaces can never drift.
+   const delegation = useStore($delegationState)
+-  const subagents = useTurnSelector(state => state.subagents)
+-
+-  const tree = useMemo(() => buildSubagentTree(subagents), [subagents])
+-  const totals = useMemo(() => treeTotals(tree), [tree])
+ 
+-  if (!totals.descendantCount && !delegation.paused) {
++  if (!delegation.paused) {
+     return null
+   }
+ 
+-  const maxDepth = delegation.maxSpawnDepth
+-  const maxConc = delegation.maxConcurrentChildren
+-  const depth = Math.max(0, totals.maxDepthFromHere)
+-  const active = totals.activeCount
+-
+-  // `max_concurrent_children` is a per-parent cap, not a global one.
+-  // `activeCount` sums every running agent across the tree and would
+-  // over-warn for multi-orchestrator runs.  The widest level of the tree
+-  // is a closer proxy to "most concurrent spawns that could be hitting a
+-  // single parent's slot budget".
+-  const widestLevel = widthByDepth(tree).reduce((a, b) => Math.max(a, b), 0)
+-  const depthRatio = maxDepth ? depth / maxDepth : 0
+-  const concRatio = maxConc ? widestLevel / maxConc : 0
+-  const ratio = Math.max(depthRatio, concRatio)
+-
+-  const color = delegation.paused || ratio >= 1 ? t.color.error : ratio >= 0.66 ? t.color.warn : t.color.muted
+-
+-  const pieces: string[] = []
+-
+-  if (delegation.paused) {
+-    pieces.push(tr('status.paused'))
+-  }
+-
+-  if (totals.descendantCount > 0) {
+-    const depthLabel = maxDepth ? `${depth}/${maxDepth}` : `${depth}`
+-    pieces.push(`d${depthLabel}`)
+-
+-    if (active > 0) {
+-      // Label pairs the widest-level count (drives concRatio above) with
+-      // the total active count for context.  `W/cap` triggers the warn,
+-      // `+N` is everything else currently running across the tree.
+-      const extra = Math.max(0, active - widestLevel)
+-      const widthLabel = maxConc ? `${widestLevel}/${maxConc}` : `${widestLevel}`
+-      const suffix = extra > 0 ? `+${extra}` : ''
+-      pieces.push(`⚡${widthLabel}${suffix}`)
+-    }
+-  }
+-
+-  const atCap = depthRatio >= 1 || concRatio >= 1
+-
+   return (
+-    <Text color={color}>
+-      {atCap ? ' │ ⚠ ' : ' │ '}
+-      {pieces.join(' ')}
++    <Text color={t.color.error}>
++      {' │ '}
++      {tr('status.paused')}
+     </Text>
+   )
+ }
+@@ -451,29 +424,6 @@ function SessionDuration({ startedAt }: { startedAt: number }) {
+   return fmtDuration(now - startedAt)
+ }
+ 
+-function IdleSince({ endedAt }: { endedAt: number }) {
+-  // Time since the last final agent response. Re-ticks every second like
+-  // SessionDuration so the read-out stays live while the session idles.
+-  const [now, setNow] = useState(() => Date.now())
+-  const isOccluded = useStore($isStatusRuleOccluded)
+-
+-  useEffect(() => {
+-    // Paused only while an overlay actually covers the status rule — see
+-    // FaceTicker.  The `setNow` below re-seeds from the wall clock on reveal
+-    // so the idle read-out is not frozen when the overlay closes.
+-    if (isOccluded) {
+-      return
+-    }
+-
+-    setNow(Date.now())
+-    const id = setInterval(() => setNow(Date.now()), 1000)
+-
+-    return () => clearInterval(id)
+-  }, [endedAt, isOccluded])
+-
+-  return `✓ ${fmtDuration(now - endedAt)}`
+-}
+-
+ // The prompt cache's live/cold read-out: judged against the wall clock every second, so it flips to
+ // cold at the deadline with no new frame (a keep-alive's `session.usage` moves the deadline on).
+ function PromptCacheState({ t, warmUntil }: { t: Theme; warmUntil: number }) {
+@@ -501,45 +451,31 @@ function PromptCacheState({ t, warmUntil }: { t: Theme; warmUntil: number }) {
+ }
+ 
+ interface PauseSegmentsProps {
+-  busy: boolean
+   fits: (width: number) => boolean
+-  lastTurnEndedAt?: null | number
+   ok: (name: string) => boolean
+   segs: StatusBarSegments
+   t: Theme
+   warmUntil?: null | number
+ }
+ 
+-/** The two read-outs about the pause before your next message, each taking tail budget in turn (the
+- *  caller's priority order): the idle clock since the last final response (hidden while busy, where the
+- *  FaceTicker's elapsed tail covers the live turn, and before the first turn completes), then the prompt
+- *  cache's live/cold state (hidden while its window is unknown). Both share the duration breakpoint. */
+-function pauseSegments({ busy, fits, lastTurnEndedAt, ok, segs, t, warmUntil }: PauseSegmentsProps): ReactNode {
++/** The prompt cache's live/cold read-out, taking tail budget in the caller's
++ *  priority order (hidden while its window is unknown). The idle-since clock
++ *  that shared this slot was removed by owner request (2026-12-21) — the
++ *  freed budget flows to the segments behind it. */
++function pauseSegments({ fits, ok, segs, t, warmUntil }: PauseSegmentsProps): ReactNode {
+   const sep = stringWidth(' │ ')
+-  const idleShown = segs.duration && !busy && lastTurnEndedAt != null
+-  const showIdle = idleShown && fits(sep + stringWidth('✓ ') + MAX_DURATION_WIDTH)
+   const cacheKnown = segs.duration && ok('cache_state') && promptCacheLive(warmUntil, 0) !== undefined
+   // The countdown ticks on its own and can widen (`1m` → `<1m`), so reserve the widest label it reaches.
+   const liveLabel = cacheKnown ? `${tr('status.cacheLive')} ${promptCacheWidestTimeLeft(warmUntil!, Date.now())}` : ''
+   const cacheWidth = Math.max(stringWidth(liveLabel), stringWidth(tr('status.cacheCold')))
+   const showCache = cacheKnown && fits(sep + cacheWidth)
+ 
+-  return (
+-    <>
+-      {showIdle ? (
+-        <Text color={t.color.muted} wrap="truncate-end">
+-          {' │ '}
+-          <IdleSince endedAt={lastTurnEndedAt!} />
+-        </Text>
+-      ) : null}
+-      {showCache ? (
+-        <Text color={t.color.muted} wrap="truncate-end">
+-          {' │ '}
+-          <PromptCacheState t={t} warmUntil={warmUntil!} />
+-        </Text>
+-      ) : null}
+-    </>
+-  )
++  return showCache ? (
++    <Text color={t.color.muted} wrap="truncate-end">
++      {' │ '}
++      <PromptCacheState t={t} warmUntil={warmUntil!} />
++    </Text>
++  ) : null
+ }
+ 
+ // `wire` is the level the route actually sends (session.info.reasoning_effort_wire):
+@@ -617,12 +553,10 @@ export function StatusRule({
+   notice,
+   usage,
+   bgCount,
+-  lastTurnEndedAt,
++  engineTps = null,
+   liveSessionCount,
+   sessionTitle,
+-  sessionStartedAt,
+   turnStartedAt,
+-  voiceLabel,
+   onSessionCountClick,
+   t
+ }: StatusRuleProps) {
+@@ -637,20 +571,25 @@ export function StatusRule({
+   // classic CLI bar). null = user hasn't customized → everything shows.
+   const ok = (name: string) => statusBarFields === null || statusBarFields.has(name)
+ 
+-  // On narrow terminals the context read-out collapses to a bare token count
+-  // (`12k tok`) and the visual fill bar is dropped entirely.
+-  const ctxLabel =
+-    ok('context_detail') || ok('context_pct')
+-      ? usage.context_max
+-        ? segs.compactCtx
+-          ? `${contextMark}${compactNumber(usage.context_used ?? 0)} tok`
+-          : `${contextMark}${compactNumber(usage.context_used ?? 0)}/${compactNumber(usage.context_max ?? 0)}`
+-        : (usage.total ?? 0) > 0
+-          ? `${compactNumber(usage.total)} tok`
+-          : ''
+-      : ''
++  // Context read-out (local patch, 2026-12-15): the numerical usage
++  // (used/max token counts) is removed by owner request — the bar + percent
++  // carry usage, and this label anchors the window size itself (`200k`) in
++  // front of the bar. Gated with the bar (context_pct). Narrow terminals
++  // still drop the bar (compactCtx gate) and keep just this label.
++  const ctxSizeLabel = ok('context_pct') && usage.context_max ? compactNumber(usage.context_max ?? 0) : ''
+ 
+   const bar = !segs.compactCtx && usage.context_max && ok('context_pct') ? ctxBar(pct) : ''
++  const barPctText = pct != null ? `${contextMark}${pct}%` : ''
++  // Cache-hit (owner-approved 2026-12-21): moved out of the shed-tail and
++  // pinned to the right of the unified context area (`200k [█░░░] 45% ◎ 95%`),
++  // keeping the classic color ladder (>=70 good / >=40 warn / else muted).
++  const cacheHitText = typeof usage.cache_hit_pct === 'number' ? `◎ ${usage.cache_hit_pct}%` : ''
++  const cacheHitColor =
++    usage.cache_hit_pct != null && usage.cache_hit_pct >= 70
++      ? t.color.statusGood
++      : usage.cache_hit_pct != null && usage.cache_hit_pct >= 40
++        ? t.color.statusWarn
++        : t.color.muted
+   const modelText = modelLabel(model, modelReasoningEffort, modelFast, modelReasoningEffortWire)
+ 
+   // Battery read-out — the first (pinned) status-bar element when enabled.
+@@ -676,28 +615,101 @@ export function StatusRule({
+   // yields first. The busy face width depends on the active /statusbar indicator style
+   // (kaomoji is wide + verb; unicode is a bare 1-col spinner). When a notice
+   // occupies the slot it reserves only `noticeReserve` (it shrinks/truncates).
++  // Local `running` patch: reserve the word + the bounded elapsed tail. The
++  // old face+verb reservation (busyIndicatorWidth) is retired with it.
++  const runningLabel = compacting ? `${T.status.compacting}…` : 'running'
+   const slotWidth = busy
+-    ? busyIndicatorWidth(indicatorStyle, turnStartedAt != null)
++    ? stringWidth(runningLabel) + (turnStartedAt != null ? stringWidth(' · ') + MAX_DURATION_WIDTH : 0)
+     : showNotice
+       ? noticeReserve
+       : stringWidth(status)
+ 
++  // Engine-wide aggregate decode throughput — the SYSTEM gauge (owner-approved
++  // 2026-12-21, "Type 1"). Pushed by the gateway's engine-tps poller between
++  // turns (event `engine.tps`): the combined tokens/sec the serving engine
++  // generates right now across ALL slots, so the footer reads how the system
++  // is performing in real time instead of this session's rolling average.
++  // Bright while the engine generates; the last-known rate DIMMED while idle;
++  // the segment hides entirely when there is no reading (engine down or never
++  // polled) — never a jarring "0 t/s". Still leads the budgeted tail, dropping
++  // only on terminals too narrow for even one tail segment.
++  const tpsRate = engineTps && typeof engineTps.tokS === 'number' ? Math.round(engineTps.tokS) : 0
++  const tpsText = tpsRate > 0 ? `↑ ${tpsRate} t/s` : ''
++  // Prefill ("loading") gauge — the other half of "why is this slow"
++  // (owner-approved 2026-12-23). The engine's prompt-processing time, as the
++  // poller's short rolling average, riding the SAME engine.tps frame: warm
++  // cache reads milliseconds, a cold 100-200K context reload reads seconds.
++  // ALWAYS seconds, decimal only when needed (owner 2026-12-24 — saves footer
++  // width in the engine cell): `0.2s` / `4.2s` / `2s`. Floored at `0.1s` so a
++  // warm reading never renders a jarring `0.0s`.
++  const prefillAvgMs =
++    engineTps && typeof engineTps.prefillAvgMs === 'number' && engineTps.prefillAvgMs > 0
++      ? engineTps.prefillAvgMs
++      : 0
++  const prefillSecs = Math.max(0.1, Math.round(prefillAvgMs / 100) / 10)
++  const prefillText =
++    prefillAvgMs > 0
++      ? `⇤ ${prefillSecs % 1 === 0 ? prefillSecs.toFixed(0) : prefillSecs.toFixed(1)}s`
++      : ''
++  // ONE engine cell (owner 2026-12-24): prefill FIRST, then decode — the
++  // causal order (the prompt is processed first, then tokens come out). Joined
++  // with the status slot's in-cell ' · '. One bright/dim/hidden state (bright
++  // while the engine generates, last-known DIMMED while idle), one budget
++  // claim; the leading ' │ ' separator NEVER dims — dim scopes to the value
++  // only (owner field test 2026-12-24); either half degrades gracefully — a missing prefill reading shows
++  // the cell as t/s only, and vice versa. Never a jarring zero.
++  const engineText = [prefillText, tpsText].filter(Boolean).join(' · ')
++  const engineDim = engineTps != null && engineTps.active === false && engineText !== ''
++  const pinnedBar = bar !== ''
++
++  // Live-session count (local patch, 2026-12-15): pinned to the essential row
++  // between the status slot and model. It is the session-switcher click target,
++  // and as a tail segment it shed exactly when the owner needed it — a busy
++  // turn widens the status slot, and the right badge eats columns on a narrow
++  // vertical monitor. Width-reserved here so the tail budget shrinks around it.
++  const sessionCountText = liveSessionCount > 0 ? statusSessionCountLabel(liveSessionCount) : ''
++  const pinnedSessions = sessionCountText !== ''
++  // Context area (owner-approved 2026-12-21): ONE pinned element — the window
++  // size label and the usage bar render together (`200k [█░░░] 45%`) behind a
++  // single ` │ ` separator, with cache-hit (`◎ N%`) pinned to its right so it
++  // no longer competes in the shed-tail. Degrades to just `200k` when the bar
++  // is hidden (compactCtx), and cache-hit hides with the whole area. Budgeted
++  // with ONE separator term so the width guarantee stays honest.
++  const showCtxArea = ctxSizeLabel !== '' || pinnedBar
++  const showPinnedCacheHit = showCtxArea && ok('cache_hit') && cacheHitText !== ''
++  const ctxAreaWidth =
++    (ctxSizeLabel ? stringWidth(ctxSizeLabel) : 0) +
++    (pinnedBar ? stringWidth(` [${bar}] ${barPctText}`) : 0) +
++    (showPinnedCacheHit ? stringWidth(` ${cacheHitText}`) : 0)
+   const essentialWidth =
+     stringWidth('─ ') +
+     batteryWidth +
+     slotWidth +
++    (pinnedSessions ? stringWidth(' │ ') + stringWidth(sessionCountText) : 0) +
+     stringWidth(' │ ') +
+     stringWidth(modelText) +
+-    (ctxLabel ? stringWidth(' │ ') + stringWidth(ctxLabel) : 0)
+-
+-  const rightLabel = sessionTitle && ok('title') ? ` ${sessionTitle} ` : cwdLabel
++    (showCtxArea ? stringWidth(' │ ') + ctxAreaWidth : 0)
++
++  // The right badge is the session title when one exists, else the cwd/branch
++  // label. A customized `display.status_bar.fields` list that omits 'title'
++  // hides the whole right side — the cwd fallback is part of the same badge,
++  // and the freed columns go to the analytics tail segments.
++  const rightBadgeHidden = statusBarFields !== null && !statusBarFields.has('title')
++  const rightLabel = rightBadgeHidden ? '' : sessionTitle && ok('title') ? ` ${sessionTitle} ` : cwdLabel
+   const { leftWidth, rightWidth, separatorWidth } = statusRuleWidths(cols, rightLabel, essentialWidth)
+ 
+   // Whole-segment progressive disclosure for the tail: a segment renders only
+   // if it fits in the space left after the pinned essentials, evaluated in
+-  // descending priority order — bar, duration, compressions, voice, session
+-  // count, bg, cost. Lower-priority segments drop first and nothing truncates
+-  // mid-segment, so status/model/context are never crushed.
++  // descending priority order — engine cell (⇤ prefill · ↑ t/s), cache state,
++  // compressions, latency, bg, resume hint, cost. Lower-priority segments drop
++  // first and nothing truncates mid-segment, so status/model/context are never
++  // crushed. The engine cell leads the tail (prefill + decode in ONE cell,
++  // owner 2026-12-24 — causal order: prompt-processing time, then decode rate);
++  // latency is the first perf read-out to go (cache-hit moved to the pinned
++  // context area, 2026-12-21).
++  // The duration / idle-since / voice / subagent-count segments were removed
++  // by owner request the same day — their freed budget flows to the remaining
++  // segments.
+   const SEP = stringWidth(' │ ')
+   let tailBudget = Math.max(0, leftWidth - essentialWidth)
+ 
+@@ -711,7 +723,6 @@ export function StatusRule({
+     return false
+   }
+ 
+-  const sessionCountText = liveSessionCount > 0 ? statusSessionCountLabel(liveSessionCount) : ''
+   const compressions = typeof usage.compressions === 'number' ? usage.compressions : 0
+ 
+   // Dev-only readout (HERMES_DEV_CREDITS). The server omits the key entirely unless the
+@@ -723,10 +734,11 @@ export function StatusRule({
+       ? `Δ ${(usage.dev_credits_spent_micros / 10000).toFixed(1)}¢`
+       : ''
+ 
+-  const showBar = !!bar && fits(SEP + stringWidth(`[${bar}] ${pct != null ? `${contextMark}${pct}%` : ''}`))
+-  const showDuration = segs.duration && ok('duration') && !!sessionStartedAt && fits(SEP + MAX_DURATION_WIDTH)
++  // The engine cell claims tail budget ONCE — one cell, one fits. On a narrow
++  // terminal the whole cell sheds together (the 'tps' width tier gates it).
++  const showEngine = segs.tps && ok('tps') && engineText !== '' && fits(SEP + stringWidth(engineText))
+ 
+-  const pause = pauseSegments({ busy, fits, lastTurnEndedAt, ok, segs, t, warmUntil: usage.cache_warm_until })
++  const pause = pauseSegments({ fits, ok, segs, t, warmUntil: usage.cache_warm_until })
+ 
+   const showCompressions =
+     segs.compressions &&
+@@ -734,30 +746,24 @@ export function StatusRule({
+     compressions > 0 &&
+     fits(SEP + stringWidth(T.status.compressions(compressions)))
+ 
+-  // Cache-hit % + rolling latency / tokens-per-sec — mirrored from the classic
+-  // CLI bar (PR #98250). The server omits the keys when no data exists (zero
+-  // cache reads, Codex app-server with no latency), so these self-hide.
+-  const cacheHitText = typeof usage.cache_hit_pct === 'number' ? `◎ ${usage.cache_hit_pct}%` : ''
+-  const showCacheHit = segs.cacheHit && ok('cache_hit') && !!cacheHitText && fits(SEP + stringWidth(cacheHitText))
++  // Rolling latency — mirrored from the classic CLI bar (PR #98250). The
++  // server omits the key when no data exists (Codex app-server with no
++  // latency), so it self-hides. Cache-hit moved to the pinned context area
++  // (2026-12-21), so latency is the first perf read-out to shed on a tight
++  // terminal.
+   const latencyText = typeof usage.avg_latency_s === 'number' ? `◷ ${usage.avg_latency_s.toFixed(1)}s` : ''
+   const showLatency = segs.latency && ok('latency') && !!latencyText && fits(SEP + stringWidth(latencyText))
+-  const tpsText = typeof usage.avg_tps === 'number' ? `↑ ${Math.round(usage.avg_tps)} t/s` : ''
+-  const showTps = segs.tps && ok('tps') && !!tpsText && fits(SEP + stringWidth(tpsText))
+ 
+-  const showVoice = segs.voice && ok('voice') && !!voiceLabel && fits(SEP + stringWidth(voiceLabel))
+-  const showSessionCount = !!sessionCountText && fits(SEP + stringWidth(sessionCountText))
+   const showBg = segs.bg && ok('bg_tasks') && bgCount > 0 && fits(SEP + stringWidth(T.status.bgTasks(bgCount)))
+   const subagentCount = typeof usage.active_subagents === 'number' ? usage.active_subagents : 0
+ 
+-  const showSubagents =
+-    segs.subagents && ok('bg_subagents') && subagentCount > 0 && fits(SEP + stringWidth(`⛓ ${subagentCount}`))
+-
+   // Parked-background reassurance: a top-level delegate_task runs in the
+   // background, so the turn ends (idle) while the subagent keeps working and its
+   // result re-enters as a fresh turn later. When idle with work still in flight,
+   // spell out that the agent resumes on its own — no spinner, nothing to poll.
+   // Width-budgeted like every tail segment, so it drops first on a tight
+-  // terminal where ⛓ already carries the signal.
++  // terminal. (The ⛓ count segment was removed by owner request 2026-12-21;
++  // this hint stays.)
+   const resumeHintText =
+     subagentCount === 1 ? T.status.resumesWhenSubagentFinishes : T.status.resumesWhenSubagentsFinish(subagentCount)
+ 
+@@ -800,12 +806,15 @@ export function StatusRule({
+             </Text>
+           ) : null}
+           {busy ? (
+-            <FaceTicker
+-              color={statusColor}
+-              startedAt={turnStartedAt}
+-              style={indicatorStyle}
+-              verbOverride={compacting ? T.status.compacting : undefined}
+-            />
++            <Text color={RUNNING_BLUE} wrap="truncate-end">
++              {runningLabel}
++              {turnStartedAt != null ? (
++                <>
++                  {' · '}
++                  <SessionDuration startedAt={turnStartedAt} />
++                </>
++              ) : null}
++            </Text>
+           ) : showNotice ? null : (
+             <Text color={statusColor} wrap="truncate-end">
+               {displayStatus(status)}
+@@ -822,7 +831,12 @@ export function StatusRule({
+             </Text>
+           </Box>
+         ) : null}
+-        {/* Pinned essentials — model + context never shrink, always visible. */}
++        {/* Live-session count — pinned between the status slot and model
++            (2026-12-15): the session-switcher click target must never shed
++            with the tail budget. */}
++        {pinnedSessions ? sessionCountNode : null}
++        {/* Pinned essentials — model + context size + bar never shrink,
++            always visible. */}
+         <Box flexDirection="row" flexShrink={0}>
+           {DEV_CREDITS_MODE ? (
+             <Text color={t.color.warn} wrap="truncate-end">
+@@ -833,10 +847,23 @@ export function StatusRule({
+             {' │ '}
+             {modelText}
+           </Text>
+-          {ctxLabel ? (
++          {showCtxArea ? (
+             <Text color={t.color.muted} wrap="truncate-end">
+               {' │ '}
+-              {ctxLabel}
++              {ctxSizeLabel}
++              {pinnedBar ? (
++                <>
++                  {ctxSizeLabel ? ' ' : ''}
++                  <Text color={barColor}>[{bar}]</Text>{' '}
++                  <Text color={barColor}>{barPctText}</Text>
++                </>
++              ) : null}
++              {showPinnedCacheHit ? (
++                <>
++                  {' '}
++                  <Text color={cacheHitColor}>{cacheHitText}</Text>
++                </>
++              ) : null}
+             </Text>
+           ) : null}
+         </Box>
+@@ -846,17 +873,10 @@ export function StatusRule({
+             <Text color={t.color.warn}>◉ focus</Text>
+           </Box>
+         ) : null}
+-        {showBar ? (
+-          <Text color={t.color.muted} wrap="truncate-end">
+-            {' │ '}
+-            <Text color={barColor}>[{bar}]</Text>{' '}
+-            <Text color={barColor}>{pct != null ? `${contextMark}${pct}%` : ''}</Text>
+-          </Text>
+-        ) : null}
+-        {showDuration ? (
++        {showEngine ? (
+           <Text color={t.color.muted} wrap="truncate-end">
+             {' │ '}
+-            <SessionDuration startedAt={sessionStartedAt!} />
++            <Text dim={engineDim}>{engineText}</Text>
+           </Text>
+         ) : null}
+         {pause}
+@@ -868,61 +888,22 @@ export function StatusRule({
+             </Text>
+           </Text>
+         ) : null}
+-        {showCacheHit ? (
+-          <Text color={t.color.muted} wrap="truncate-end">
+-            {' │ '}
+-            <Text
+-              color={
+-                usage.cache_hit_pct! >= 70
+-                  ? t.color.statusGood
+-                  : usage.cache_hit_pct! >= 40
+-                    ? t.color.statusWarn
+-                    : t.color.muted
+-              }
+-            >
+-              {cacheHitText}
+-            </Text>
+-          </Text>
+-        ) : null}
+         {showLatency ? (
+           <Text color={t.color.muted} wrap="truncate-end">
+             {' │ '}
+             {latencyText}
+           </Text>
+         ) : null}
+-        {showTps ? (
+-          <Text color={t.color.muted} wrap="truncate-end">
+-            {' │ '}
+-            {tpsText}
+-          </Text>
+-        ) : null}
+-        {showVoice ? (
+-          <Text
+-            color={
+-              voiceLabel!.startsWith('●') ? t.color.error : voiceLabel!.startsWith('◉') ? t.color.warn : t.color.muted
+-            }
+-            wrap="truncate-end"
+-          >
+-            {' │ '}
+-            {voiceLabel}
+-          </Text>
+-        ) : null}
+-        {showSessionCount ? sessionCountNode : null}
+         {showBg ? (
+           <Text color={t.color.muted} wrap="truncate-end">
+             {' │ '}
+             {T.status.bgTasks(bgCount)}
+           </Text>
+         ) : null}
+-        {showSubagents ? (
+-          <Text color={t.color.muted} wrap="truncate-end">
+-            {' │ '}⛓ {subagentCount}
+-          </Text>
+-        ) : null}
+         {showResumeHint ? (
+-          <Text color={t.color.muted} dim wrap="truncate-end">
++          <Text color={t.color.muted} wrap="truncate-end">
+             {' │ '}
+-            {resumeHintText}
++            <Text dim>{resumeHintText}</Text>
+           </Text>
+         ) : null}
+         {showDevCredits ? (
+@@ -988,9 +969,27 @@ export function TranscriptScrollbar({ scrollRef, t }: TranscriptScrollbarProps)
+ 
+   const s = scrollRef.current
+   const scrollable = total > vp
+-  const thumb = scrollable ? Math.max(1, Math.round((vp * vp) / total)) : vp
+-  const travel = Math.max(1, vp - thumb)
+-  const thumbTop = scrollable ? Math.round((pos / Math.max(1, total - vp)) * travel) : 0
++  // JUMP-TO-BOTTOM button (owner-approved 2026-12-26): a ▼ sits one row under
++  // the track, inside the SAME width={1} gutter column — the gutter is never
++  // widened, so typing can't rewrap (inputMetrics.stableComposerColumns
++  // reserves exactly these 2 columns: marginLeft + width). The button
++  // reserves its own row, so the track shrinks to vp-1 rows and the column
++  // content (track + button) equals the stretched column height — nothing
++  // overflows past the transcript row. Visible exactly when the track is
++  // drawn (scrollable) with room for both rows (vp >= 2); vp=1 and
++  // !scrollable keep the pre-button geometry untouched.
++  const showButton = scrollable && vp >= 2
++  const trackRows = showButton ? vp - 1 : vp
++  // Thumb geometry generalized from vp to trackRows: with the button hidden,
++  // trackRows === vp and this reduces to the original vp*vp/total formula.
++  const thumb = scrollable ? Math.max(1, Math.round((trackRows * vp) / total)) : trackRows
++  const travel = Math.max(1, trackRows - thumb)
++  // Clamp keeps the three glyph segments inside the track: in degenerate
++  // viewports (thumb === trackRows) travel floors at 1 and the raw thumbTop
++  // could otherwise overshoot the track height by a row.
++  const thumbTop = scrollable
++    ? Math.min(Math.round((pos / Math.max(1, total - vp)) * travel), Math.max(0, trackRows - thumb))
++    : 0
+   const { thumb: thumbColor, track: trackColor } = scrollbarColors(t, hover, grab !== null)
+ 
+   const jump = (row: number, offset: number) => {
+@@ -1002,45 +1001,66 @@ export function TranscriptScrollbar({ scrollRef, t }: TranscriptScrollbarProps)
+   }
+ 
+   return (
+-    <Box
+-      flexDirection="column"
+-      onMouseDown={(e: { localRow?: number }) => {
+-        const row = Math.max(0, Math.min(vp - 1, e.localRow ?? 0))
+-        const off = row >= thumbTop && row < thumbTop + thumb ? row - thumbTop : Math.floor(thumb / 2)
+-
+-        grabRef.current = off
+-        setGrab(off)
+-        jump(row, off)
+-      }}
+-      onMouseDrag={(e: { localRow?: number }) =>
+-        jump(Math.max(0, Math.min(vp - 1, e.localRow ?? 0)), grabRef.current ?? Math.floor(thumb / 2))
+-      }
+-      onMouseEnter={() => setHover(true)}
+-      onMouseLeave={() => setHover(false)}
+-      onMouseUp={() => {
+-        grabRef.current = null
+-        setGrab(null)
+-      }}
+-      width={1}
+-    >
+-      {/* Nothing to scroll → draw nothing (the width={1} Box still reserves
+-          the column). Drawn-blank cells composite to a black bar on
+-          transparent terminals — same class as the removed opaque fills. */}
+-      {!scrollable ? null : (
+-        <>
+-          {thumbTop > 0 ? (
+-            <Text color={trackColor}>{`${'│\n'.repeat(Math.max(0, thumbTop - 1))}${thumbTop > 0 ? '│' : ''}`}</Text>
+-          ) : null}
+-          {thumb > 0 ? (
+-            <Text color={thumbColor}>{`${'┃\n'.repeat(Math.max(0, thumb - 1))}${thumb > 0 ? '┃' : ''}`}</Text>
+-          ) : null}
+-          {vp - thumbTop - thumb > 0 ? (
+-            <Text
+-              color={trackColor}
+-            >{`${'│\n'.repeat(Math.max(0, vp - thumbTop - thumb - 1))}${vp - thumbTop - thumb > 0 ? '│' : ''}`}</Text>
+-          ) : null}
+-        </>
+-      )}
++    // Hover lives on the COLUMN so the ▼ shares the track's established
++    // brightening language (scrollbarColors: primary → accent on hover).
++    <Box flexDirection="column" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} width={1}>
++      {/* The drag handlers live on the TRACK box, NOT the column: App's press
++          path captures the nearest onMouseDown ancestor and swallows the
++          release's onClick dispatch (mouseCaptureTarget early-return), so the
++          button must be a SIBLING of the track — nested under the drag box,
++          its clicks would never fire. Do not merge these boxes. */}
++      <Box
++        flexDirection="column"
++        onMouseDown={(e: { localRow?: number }) => {
++          const row = Math.max(0, Math.min(trackRows - 1, e.localRow ?? 0))
++          const off = row >= thumbTop && row < thumbTop + thumb ? row - thumbTop : Math.floor(thumb / 2)
++
++          grabRef.current = off
++          setGrab(off)
++          jump(row, off)
++        }}
++        onMouseDrag={(e: { localRow?: number }) =>
++          jump(Math.max(0, Math.min(trackRows - 1, e.localRow ?? 0)), grabRef.current ?? Math.floor(thumb / 2))
++        }
++        onMouseUp={() => {
++          grabRef.current = null
++          setGrab(null)
++        }}
++        width={1}
++      >
++        {/* Nothing to scroll → draw nothing (the width={1} Box still reserves
++            the column). Drawn-blank cells composite to a black bar on
++            transparent terminals — same class as the removed opaque fills. */}
++        {!scrollable ? null : (
++          <>
++            {thumbTop > 0 ? (
++              <Text color={trackColor}>{`${'│\n'.repeat(Math.max(0, thumbTop - 1))}${thumbTop > 0 ? '│' : ''}`}</Text>
++            ) : null}
++            {thumb > 0 ? (
++              <Text color={thumbColor}>{`${'┃\n'.repeat(Math.max(0, thumb - 1))}${thumb > 0 ? '┃' : ''}`}</Text>
++            ) : null}
++            {trackRows - thumbTop - thumb > 0 ? (
++              <Text
++                color={trackColor}
++              >{`${'│\n'.repeat(Math.max(0, trackRows - thumbTop - thumb - 1))}${trackRows - thumbTop - thumb > 0 ? '│' : ''}`}</Text>
++            ) : null}
++          </>
++        )}
++      </Box>
++      {showButton ? (
++        // Instant jump — no animation dependency (reduced-motion friendly).
++        // Read the ref fresh: the click may land after a re-render that
++        // replaced scrollRef.current. scrollToBottom re-asserts sticky follow
++        // and is a harmless no-op when already at the bottom.
++        <Box
++          onClick={() => {
++            scrollRef.current?.scrollToBottom()
++          }}
++          width={1}
++        >
++          <Text color={thumbColor}>▼</Text>
++        </Box>
++      ) : null}
+     </Box>
+   )
+ }
+@@ -1050,7 +1070,10 @@ interface StatusRuleProps {
+   // Focus view (/verbose focus) badge — display-only reduced-output indicator.
+   focusView?: boolean
+   bgCount: number
+-  lastTurnEndedAt?: null | number
++  // Engine-wide aggregate decode throughput behind the footer's `↑ N t/s`
++  // system gauge (owner-approved 2026-12-21). null/absent = no reading → the
++  // segment hides. Threaded from appLayout via useStore($engineTps).
++  engineTps?: EngineTpsState | null
+   liveSessionCount: number
+   busy: boolean
+   // Context compaction in progress — FaceTicker freezes on "compacting".
+@@ -1063,7 +1086,6 @@ interface StatusRuleProps {
+   modelReasoningEffortWire?: string
+   indicatorStyle?: IndicatorStyle
+   notice?: Notice | null
+-  sessionStartedAt?: null | number
+   sessionTitle?: string
+   status: string
+   // display.status_bar.fields — segment visibility filter shared with the
+@@ -1073,7 +1095,6 @@ interface StatusRuleProps {
+   t: Theme
+   turnStartedAt?: null | number
+   usage: Usage
+-  voiceLabel?: string
+   onSessionCountClick?: () => void
+ }
+ 

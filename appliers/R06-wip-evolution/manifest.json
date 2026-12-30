@@ -1,0 +1,425 @@
+{
+ "round": "R06-wip-evolution",
+ "title": "WIP evolution beyond the recorded rounds (gilded theme, owner prompts, queued-ETA, failed-metrics, source-fix, harness backend, ui-tui churn)",
+ "order": 6,
+ "baseline": "v1.0.7 (364f6582025d4c9c85690e1030924699f175b02d)",
+ "source": "maintainer working tree @ 2026-12-29 (curated for public release)",
+ "operations": [
+  {
+   "op": "copy",
+   "src": "payload/agent/subagents/front_door_escalation.py",
+   "dst": "agent/subagents/front_door_escalation.py",
+   "note": "new file (absent in v1.0.7): agent/subagents/front_door_escalation.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/agent/subagents/token_usage.py",
+   "dst": "agent/subagents/token_usage.py",
+   "note": "new file (absent in v1.0.7): agent/subagents/token_usage.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/gateway/session_delegation_handoff.py",
+   "dst": "gateway/session_delegation_handoff.py",
+   "note": "new file (absent in v1.0.7): gateway/session_delegation_handoff.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_async_delegation_queuing.py",
+   "dst": "tests/agent/subagents/test_async_delegation_queuing.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_async_delegation_queuing.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_authority_live_tokens.py",
+   "dst": "tests/agent/subagents/test_authority_live_tokens.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_authority_live_tokens.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_delegate_child_capacity.py",
+   "dst": "tests/agent/subagents/test_delegate_child_capacity.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_delegate_child_capacity.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_delegate_delegation_unit_stamp.py",
+   "dst": "tests/agent/subagents/test_delegate_delegation_unit_stamp.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_delegate_delegation_unit_stamp.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_delegation_live_tokens.py",
+   "dst": "tests/agent/subagents/test_delegation_live_tokens.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_delegation_live_tokens.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_delegation_queue_handoff.py",
+   "dst": "tests/agent/subagents/test_delegation_queue_handoff.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_delegation_queue_handoff.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_fabricated_entry_tokens.py",
+   "dst": "tests/agent/subagents/test_fabricated_entry_tokens.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_fabricated_entry_tokens.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_final_context_persistence.py",
+   "dst": "tests/agent/subagents/test_final_context_persistence.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_final_context_persistence.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/agent/subagents/test_front_door_dispatch_gate.py",
+   "dst": "tests/agent/subagents/test_front_door_dispatch_gate.py",
+   "note": "new file (absent in v1.0.7): tests/agent/subagents/test_front_door_dispatch_gate.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/tui_gateway/test_queue_drain_one_at_a_time.py",
+   "dst": "tests/tui_gateway/test_queue_drain_one_at_a_time.py",
+   "note": "new file (absent in v1.0.7): tests/tui_gateway/test_queue_drain_one_at_a_time.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/tests/tui_gateway/test_queue_handoff_transition.py",
+   "dst": "tests/tui_gateway/test_queue_handoff_transition.py",
+   "note": "new file (absent in v1.0.7): tests/tui_gateway/test_queue_handoff_transition.py"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/packages/hermes-ink/src/ink/events/wheel-event.ts",
+   "dst": "ui-tui/packages/hermes-ink/src/ink/events/wheel-event.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/packages/hermes-ink/src/ink/events/wheel-event.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentDescriptionEllipsis.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentDescriptionEllipsis.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentDescriptionEllipsis.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerEta.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerEta.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerEta.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerPolish.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerPolish.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerPolish.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerPromptCollapse.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerPromptCollapse.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerPromptCollapse.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTrackerWireTokens.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTrackerWireTokens.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTrackerWireTokens.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTranscriptOverlay.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTranscriptOverlay.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTranscriptOverlay.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/agentTranscriptP3.test.tsx",
+   "dst": "ui-tui/src/__tests__/agentTranscriptP3.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/agentTranscriptP3.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/canonicalSessionPickerPinned.test.tsx",
+   "dst": "ui-tui/src/__tests__/canonicalSessionPickerPinned.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/canonicalSessionPickerPinned.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/childTranscriptFixtures.ts",
+   "dst": "ui-tui/src/__tests__/childTranscriptFixtures.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/childTranscriptFixtures.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/childTranscriptPretty.test.tsx",
+   "dst": "ui-tui/src/__tests__/childTranscriptPretty.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/childTranscriptPretty.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/focusViewSections.test.ts",
+   "dst": "ui-tui/src/__tests__/focusViewSections.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/focusViewSections.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/intermediateResponses.test.tsx",
+   "dst": "ui-tui/src/__tests__/intermediateResponses.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/intermediateResponses.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/subagentGlyph.test.ts",
+   "dst": "ui-tui/src/__tests__/subagentGlyph.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/subagentGlyph.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/submissionDestination.test.ts",
+   "dst": "ui-tui/src/__tests__/submissionDestination.test.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/submissionDestination.test.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/toolTrailCollapsedDefault.test.tsx",
+   "dst": "ui-tui/src/__tests__/toolTrailCollapsedDefault.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/toolTrailCollapsedDefault.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/traceSpacingRender.test.tsx",
+   "dst": "ui-tui/src/__tests__/traceSpacingRender.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/traceSpacingRender.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/traceSpacingRevert.test.tsx",
+   "dst": "ui-tui/src/__tests__/traceSpacingRevert.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/traceSpacingRevert.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/__tests__/transcriptScrollbar.test.tsx",
+   "dst": "ui-tui/src/__tests__/transcriptScrollbar.test.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/__tests__/transcriptScrollbar.test.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/components/agentTranscriptOverlay.tsx",
+   "dst": "ui-tui/src/components/agentTranscriptOverlay.tsx",
+   "note": "new file (absent in v1.0.7): ui-tui/src/components/agentTranscriptOverlay.tsx"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/domain/childTranscript.ts",
+   "dst": "ui-tui/src/domain/childTranscript.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/domain/childTranscript.ts"
+  },
+  {
+   "op": "copy",
+   "src": "payload/ui-tui/src/domain/ownerPrompts.ts",
+   "dst": "ui-tui/src/domain/ownerPrompts.ts",
+   "note": "new file (absent in v1.0.7): ui-tui/src/domain/ownerPrompts.ts"
+  },
+  {
+   "op": "patch",
+   "patch": "patches/r06-wip-evolution-modified.patch",
+   "note": "modified tracked files (78): git-apply v1.0.7->live"
+  },
+  {
+   "op": "delete",
+   "dst": "tests/tui_gateway/test_queue_drain_full_batch.py",
+   "note": "WIP deletion: replaced by test_queue_drain_one_at_a_time.py (queue-drain rework)"
+  }
+ ],
+ "verify": [
+  {
+   "type": "hash",
+   "dst": "agent/subagents/front_door_escalation.py",
+   "payload": "payload/agent/subagents/front_door_escalation.py"
+  },
+  {
+   "type": "hash",
+   "dst": "agent/subagents/token_usage.py",
+   "payload": "payload/agent/subagents/token_usage.py"
+  },
+  {
+   "type": "hash",
+   "dst": "gateway/session_delegation_handoff.py",
+   "payload": "payload/gateway/session_delegation_handoff.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_async_delegation_queuing.py",
+   "payload": "payload/tests/agent/subagents/test_async_delegation_queuing.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_authority_live_tokens.py",
+   "payload": "payload/tests/agent/subagents/test_authority_live_tokens.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_delegate_child_capacity.py",
+   "payload": "payload/tests/agent/subagents/test_delegate_child_capacity.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_delegate_delegation_unit_stamp.py",
+   "payload": "payload/tests/agent/subagents/test_delegate_delegation_unit_stamp.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_delegation_live_tokens.py",
+   "payload": "payload/tests/agent/subagents/test_delegation_live_tokens.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_delegation_queue_handoff.py",
+   "payload": "payload/tests/agent/subagents/test_delegation_queue_handoff.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_fabricated_entry_tokens.py",
+   "payload": "payload/tests/agent/subagents/test_fabricated_entry_tokens.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_final_context_persistence.py",
+   "payload": "payload/tests/agent/subagents/test_final_context_persistence.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/agent/subagents/test_front_door_dispatch_gate.py",
+   "payload": "payload/tests/agent/subagents/test_front_door_dispatch_gate.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/tui_gateway/test_queue_drain_one_at_a_time.py",
+   "payload": "payload/tests/tui_gateway/test_queue_drain_one_at_a_time.py"
+  },
+  {
+   "type": "hash",
+   "dst": "tests/tui_gateway/test_queue_handoff_transition.py",
+   "payload": "payload/tests/tui_gateway/test_queue_handoff_transition.py"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/packages/hermes-ink/src/ink/events/wheel-event.ts",
+   "payload": "payload/ui-tui/packages/hermes-ink/src/ink/events/wheel-event.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentDescriptionEllipsis.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentDescriptionEllipsis.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerEta.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerEta.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerPolish.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerPolish.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerPromptCollapse.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerPromptCollapse.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTrackerWireTokens.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTrackerWireTokens.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTranscriptOverlay.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTranscriptOverlay.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/agentTranscriptP3.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/agentTranscriptP3.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/canonicalSessionPickerPinned.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/canonicalSessionPickerPinned.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/childTranscriptFixtures.ts",
+   "payload": "payload/ui-tui/src/__tests__/childTranscriptFixtures.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/childTranscriptPretty.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/childTranscriptPretty.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/focusViewSections.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/focusViewSections.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/intermediateResponses.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/intermediateResponses.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/subagentGlyph.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/subagentGlyph.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/submissionDestination.test.ts",
+   "payload": "payload/ui-tui/src/__tests__/submissionDestination.test.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/toolTrailCollapsedDefault.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/toolTrailCollapsedDefault.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/traceSpacingRender.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/traceSpacingRender.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/traceSpacingRevert.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/traceSpacingRevert.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/__tests__/transcriptScrollbar.test.tsx",
+   "payload": "payload/ui-tui/src/__tests__/transcriptScrollbar.test.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/components/agentTranscriptOverlay.tsx",
+   "payload": "payload/ui-tui/src/components/agentTranscriptOverlay.tsx"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/domain/childTranscript.ts",
+   "payload": "payload/ui-tui/src/domain/childTranscript.ts"
+  },
+  {
+   "type": "hash",
+   "dst": "ui-tui/src/domain/ownerPrompts.ts",
+   "payload": "payload/ui-tui/src/domain/ownerPrompts.ts"
+  },
+  {
+   "type": "applied",
+   "patch": "patches/r06-wip-evolution-modified.patch"
+  },
+  {
+   "type": "absent",
+   "dst": "tests/tui_gateway/test_queue_drain_full_batch.py"
+  }
+ ]
+}

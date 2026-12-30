@@ -1,0 +1,16 @@
+# build / tooling artifacts
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+dist/
+
+# local scratch (verification checkouts, rendered aids, logs)
+scratch/
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db

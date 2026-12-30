@@ -1,0 +1,18 @@
+# Notice
+
+hermes-tui-patch-pack — an idempotent patch pack for hermes-agent.
+
+- The patch surface (`appliers/**/payload/`, `appliers/**/patches/`) is derivative of
+  **hermes-agent v1.0.7** (commit `364f6582025d4c9c85690e1030924699f175b02d`),
+  Copyright (c) 2025 **Nous Research**, MIT (see LICENSE — upstream text verbatim,
+  including its Third-Party Credentials and Fork Notice). Applied patches remain under
+  the upstream MIT license.
+- Pack curation, the applier engine (`appliers/applier_lib.py`,
+  `appliers/generate_appliers.py`), the runner (`applier-run.py`), round manifests, the
+  gilded skin packaging (`skin/`), visual-aid tooling (`tools/`), and documentation are
+  contributed by **Pownque** (curation © 2026) under the same MIT terms.
+- This project is not affiliated with, or endorsed by, Nous Research. "Hermes" and
+  "hermes-agent" are used to identify the upstream project this pack targets.
+- Fork/redistribution reminder (from upstream LICENSE): redistributions need their own
+  Google Cloud OAuth client and must not reuse Nous Research's registered client
+  credentials.

@@ -1,0 +1,207 @@
+diff --git a/agent/context_compressor.py b/agent/context_compressor.py
+index b4f029215e2..57d17384390 100644
+--- a/agent/context_compressor.py
++++ b/agent/context_compressor.py
+@@ -869,6 +869,15 @@ _LEAN_USER_MESSAGES_BUDGET_CHARS = 24_000  # ~6K tokens
+ _LEAN_USER_MESSAGE_MAX_CHARS = 4_000
+ _LEAN_USER_MESSAGES_HEADING = "## User Messages (verbatim, newest first)"
+ _LEAN_RECOVERY_HEADING = "## Context Recovery"
++# Owner-prompt verbatim exemption (owner GO 2026-12-24): owner-typed prompts pass
++# through compaction verbatim — no per-message elide cap, no budget drop. The measured
++# tradeoff (see the-internal-tui-owner-prompt-exemption-report.md) shows 0/217
++# multi-prompt sessions exceed the 24K budget from owner prompts alone; the 4K per-message
++# cap was the real loss (123 prompts, 1.23M chars across 1057 owner prompts). Identification
++# rule: any user-role row that passes the existing filters (not a continuation marker, not
++# synthetic scaffolding per _SYNTHETIC_USER_ROW_PREFIXES) is an owner prompt. Revert lever:
++# set OWNER_PROMPTS_VERBATIM = False to restore stock 4K-per-message elide + 24K budget.
++OWNER_PROMPTS_VERBATIM = True
+ _SYNTHETIC_USER_ROW_PREFIXES = (
+     "[System:", "[CONTEXT", "[PRIOR CONTEXT", "[IMPORTANT: Background", "[Your active task list",
+     "[Planning state preserved", "[ASYNC DELEGATION", "[OUT-OF-BAND", "Cronjob Response:",
+@@ -891,7 +900,9 @@ def _typed_user_text(content: str) -> str:
+ 
+ 
+ def _build_verbatim_user_section(turns: list[dict[str, Any]]) -> str:
+-    """Compacted region's REAL user messages verbatim, newest-first under a char budget (straddler truncated); "" if none."""
++    """Compacted region's REAL user messages verbatim, newest-first; owner prompts pass
++    through unelided while ``OWNER_PROMPTS_VERBATIM`` (stock: per-message elide under a
++    char budget, straddler truncated); "" if none."""
+     collected: list[str] = []
+     used = 0
+     for msg in reversed(turns):
+@@ -900,10 +911,20 @@ def _build_verbatim_user_section(turns: list[dict[str, Any]]) -> str:
+         content = _typed_user_text(_content_text_for_contains(msg.get("content")))
+         if _synthetic_user_row(content):
+             continue
++        text = content.strip()
++        if OWNER_PROMPTS_VERBATIM and not msg.get("display_kind"):
++            # Owner-typed prompt (owner GO 2026-12-24): verbatim pass-through — no
++            # per-message elide cap, no budget drop, does not consume the budget.
++            # Operational rows (a ``display_kind`` stamp: delegation/model-switch/
++            # skill/steer notices) are NOT owner prompts — they keep the stock path
++            # below, same as every non-user-intent row. Continuation markers and
++            # synthetic scaffolding were filtered above. Revert lever:
++            # OWNER_PROMPTS_VERBATIM = False restores stock behavior exactly.
++            collected.append("> " + text.replace("\n", "\n> "))
++            continue
+         remaining = _LEAN_USER_MESSAGES_BUDGET_CHARS - used
+         if remaining <= 0:
+             break
+-        text = content.strip()
+         if len(text) > remaining and remaining <= ELISION_MARKER_MAX_LEN:
+             break  # no room for marker + content: a marker-only quote would overshoot the budget
+         text = elide(text, min(_LEAN_USER_MESSAGE_MAX_CHARS, remaining))
+diff --git a/agent/turn_finalizer.py b/agent/turn_finalizer.py
+index fc8600f277b..85718e2b1f8 100644
+--- a/agent/turn_finalizer.py
++++ b/agent/turn_finalizer.py
+@@ -893,6 +893,8 @@ def finalize_turn(
+             if getattr(agent.context_compressor, "last_prompt_tokens", 0) > 0
+             else getattr(agent.context_compressor, "last_prompt_tokens", 0)
+         ) or 0,
++        # Session context-compression count (runtime footer's ``compressions`` field).
++        "compressions": getattr(agent.context_compressor, "compression_count", 0) or 0,
+         **{key: getattr(agent, f"session_{key}") for key in _SESSION_COST_KEYS},
+         # Requested service tier, for billing audits (`hermes -z --usage-file`).
+         "service_tier": (
+diff --git a/gateway/run_turn_runner.py b/gateway/run_turn_runner.py
+index 90b2bf4bcd8..a93f549c04d 100644
+--- a/gateway/run_turn_runner.py
++++ b/gateway/run_turn_runner.py
+@@ -1635,6 +1635,19 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
+                     agent, agent_history, observed_group_context, persist_msg, persist_ts))
+         finally:
+             user_device_bridge.release_turn(device_token)
++            # Lifetime carry: an in-turn agent-side compaction (``trigger_source: post_tool``, committed
++            # in place) only moves the agent's compressor count -- ``note_compression``'s two call sites
++            # (the ``/compress`` projection, the off-turn ``publish_compacted_context``) never see it, so
++            # the live entry and ``state_meta`` stayed at the old count (the persist hook wrote zero rows
++            # across two real compactions -- owner field evidence, 2026-12-23). Fold ``max(agent, live,
++            # floor)`` into the live session and persist the absolute value here, where every OWNED turn
++            # ends. Raises ``live`` only (never the agent's compressor -- the agent reads that for
++            # compaction/cache decisions); monotonic, idempotent, never raises, and never touches the
++            # store on a quiet turn. The successor agent re-seeds from the healed ``live`` next turn.
++            if self._approval_owner is not None:
++                from gateway.session_compression_carry import sync_compression_carry
++                authority, owner_id, _generation = self._approval_owner
++                sync_compression_carry(authority, owner_id, agent)
+             if local_sinks is not None:
+                 from gateway import local_viewer_events
+                 local_viewer_events.restore(agent, local_sinks)
+diff --git a/gateway/session_authority.py b/gateway/session_authority.py
+index 2769c74d078..a9ca92efccf 100644
+--- a/gateway/session_authority.py
++++ b/gateway/session_authority.py
+@@ -293,6 +293,12 @@ class SessionAuthority:
+                         and not mount_history(self, actor, ref.session_id)):
+                     from gateway.session_api import restore_api_session
+                     restore_api_session(self, ref.session_id)
++            # Lifetime carry: a rebuilt ``live`` starts its compaction count at 0, so restore the
++            # persisted lifetime count (and reconstruct it from the transcript for a session that
++            # compacted before the carry was persisted) before any reader -- the TUI footer,
++            # ``session.stats``/the transition guard -- sees it.
++            from gateway.session_compression_carry import seed_live_compression_carry
++            seed_live_compression_carry(self, ref.session_id)
+         from gateway.session_history_mount import is_history_mount, require_history_access
+         if is_history_mount(self.sessions[ref.session_id]):
+             require_history_access(self, actor, ref.session_id, capability)
+diff --git a/gateway/session_usage.py b/gateway/session_usage.py
+index 7f8c99b3d79..8d7ddab780c 100644
+--- a/gateway/session_usage.py
++++ b/gateway/session_usage.py
+@@ -184,6 +184,11 @@ def note_compression(authority, ref, live, agent=None) -> None:
+         with contextlib.suppress(AttributeError, KeyError):  # a runner without an agent cache has none
+             agent = authority.agent(ref)
+     live.compression_count = carried_compression_count(live, agent) + 1
++    # Lifetime carry: record the carried count where a gateway restart can restore it (the gateway
++    # owns this write; the compressor never touches the database). Absolute value, so an exact
++    # retry's repeated projection re-writes the same count instead of double-counting.
++    from gateway.session_compression_carry import persist_compression_carry
++    persist_compression_carry(authority, ref.session_id, live.compression_count)
+ 
+ 
+ def _transcript_mark(authority, ref) -> tuple:
+@@ -386,15 +391,18 @@ def snapshot_usage(authority, ref, agent) -> dict | None:
+     not used yet) the stored row answers, with no ``t/s`` since latency is not stored."""
+     if agent is not None and getattr(agent, "session_api_calls", 0):
+         result = usage_stats(agent)
+-        result["compression_count"] = carried_compression_count(authority.sessions.get(ref.session_id), agent)
++        from gateway.session_compression_carry import healed_compression_count
++        result["compression_count"] = healed_compression_count(
++            authority, ref.session_id, authority.sessions.get(ref.session_id), agent)
+         return tui_usage(result)
+     from gateway.session_persistence import authority_persistence
+     row = authority_persistence(authority).sessions.get(ref.session_id)
+     if row is None:
+         return None
+     live = authority.sessions.get(ref.session_id)
++    from gateway.session_compression_carry import healed_compression_count
+     stats = {**_stored_stats(row.as_session_row()), **compacted_context(authority, ref, live, agent),
+-             "compression_count": carried_compression_count(live, agent)}
++             "compression_count": healed_compression_count(authority, ref.session_id, live, agent)}
+     # The stored row has no allowance, but this process may already know one: the session's own reply
+     # headers on a still-built agent, else the account snapshot the pickers cached. A reopened window-plan
+     # chat therefore paints its gauge (and keeps its show/hide row) before the first turn runs.
+@@ -452,7 +460,11 @@ async def stats(connection, ref, params):
+     agent = connection.authority.agent(ref)
+     live = connection.authority.sessions.get(ref.session_id)
+     result = usage_stats(agent) | await asyncio.to_thread(compacted_context, connection.authority, ref, live, agent)
+-    result["compression_count"] = carried_compression_count(live, agent)
++    # Read-time self-heal: a one-shot cold-branch miss (boot recovery pre-populated ``sessions``, so
++    # the restore hook never ran) must not stick -- the footer's cmp badge and the transition guard
++    # read this dict, and both must answer the lifetime count without another restart.
++    from gateway.session_compression_carry import healed_compression_count
++    result["compression_count"] = healed_compression_count(connection.authority, ref.session_id, live, agent)
+     if agent is None:
+         warm_until = await asyncio.to_thread(stored_warm_until, connection.authority, ref)
+         if warm_until is not None:
+diff --git a/persistence/sqlite/conversation/_store/messages.py b/persistence/sqlite/conversation/_store/messages.py
+index bde64493a43..897021aa649 100644
+--- a/persistence/sqlite/conversation/_store/messages.py
++++ b/persistence/sqlite/conversation/_store/messages.py
+@@ -1873,6 +1873,17 @@ def message_count(holder: StoreHolder, session_id: str | None = None) -> int:
+     return int(row[0]) if row is not None else 0
+ 
+ 
++def compression_summary_count(holder: StoreHolder, session_id: str) -> int:
++    """Lifetime compaction carry reconstruction: every committed compaction commits exactly one
++    handoff-marker row (``_compressed_summary = 1``). Counts ALL of them -- a marker can be
++    superseded or deactivated by a later turn, so an ``active`` filter would under-count -- giving
++    the session's true lifetime compaction count. Durable: the transcript does not rotate."""
++    row = holder._read_one(
++        "SELECT COUNT(*) FROM messages WHERE session_id = ? AND _compressed_summary = 1",
++        (session_id,))
++    return int(row[0]) if row is not None else 0
++
++
+ def has_gateway_input_owner(holder: StoreHolder, session_id: str, owner: str) -> bool:
+     """Probe the accepted-input marker without allocating message bodies or archives."""
+     return holder._read_one(
+diff --git a/persistence/sqlite/conversation/messages.py b/persistence/sqlite/conversation/messages.py
+index 3c87072e00e..dae0f3a6fc7 100644
+--- a/persistence/sqlite/conversation/messages.py
++++ b/persistence/sqlite/conversation/messages.py
+@@ -36,7 +36,7 @@ from ._store.identity import _restore_row_identity
+ from ._store.messages import (
+     _append_messages_in_transaction, _ensure_display_order, _execute_transcript_write,
+     _row_to_message_dict, _stamp_tool_call_uids, append_message, append_messages_batch, archive_and_compact, assert_resume_safe,
+-    clear_messages, conversation_revision, deactivate_message, deactivate_messages_by_display_kind, display_message_count,
++    clear_messages, compression_summary_count, conversation_revision, deactivate_message, deactivate_messages_by_display_kind, display_message_count,
+     find_pr_url_messages, get_active_message_ids, get_active_message_watermark, get_message_role, get_messages,
+     get_messages_around, get_messages_as_conversation, get_resume_conversations, gateway_input_owner_row, has_gateway_input_owner,
+     has_platform_message_id, latest_conversation_boundary, latest_conversation_role, latest_message_row_id,
+@@ -577,6 +577,14 @@ class SQLiteMessageRepository:
+         with _refusals(holder, session_id):
+             return display_message_count(holder, session_id)
+ 
++    def compression_summary_count(self, session_id: SessionId) -> int:
++        """Lifetime compaction carry reconstruction source: this session's committed compactions,
++        counted from durable handoff-marker rows (``_compressed_summary = 1``). The gateway-owned
++        read behind ``gateway/session_compression_carry.py``; never a compressor-side write."""
++        holder = self._store.holder()
++        with _refusals(holder, session_id):
++            return compression_summary_count(holder, session_id)
++
+     def conversation_revision(self, session_id: SessionId, *, include_lineage: bool = False) -> ConversationRevision:
+         holder = self._store.holder()
+         with _refusals(holder, session_id):
