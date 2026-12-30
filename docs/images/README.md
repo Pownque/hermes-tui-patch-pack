@@ -8,7 +8,7 @@ labeled renders; diagrams are labeled diagrams; gaps are flagged, never papered 
 | File | What it is | Honest label |
 |------|------------|--------------|
 | `agent-tracker-pane-renders.png` | The patched `AgentTrackerPane` (R02) rendered twice — gilded skin palette (top) and stock theme (bottom) — with sample delegation rows (2 running, 1 queued; 2 older completed rows collapse into the `2 old` count). Produced by `tools/render-visual-aids.tsx`: the pane mounted through ui-tui's own `@hermes/ink` `renderSync` (the same tooling the repo's tests use — `ink-testing-library` is not a dependency), raw ANSI captured from the render, converted to an HTML scene sheet, screenshotted. | **RENDER — not a live terminal capture.** Note the harness-bound columns: `Toks` and `Work` honestly show em-dashes on stock (no child-ledger / token-usage feed); they only fill with the harness present (see `../FEATURE-GATES.md`). |
-| `pane-gilded.ansi`, `pane-stock.ansi` | The raw ANSI frames behind the PNG (342 bytes each), verbatim from the same renders. Open in any terminal to see the true colors. | **RENDER — raw ANSI frames**, sample data. |
+| `pane-gilded.ansi`, `pane-stock.ansi` | The raw ANSI frames behind the PNG (384 bytes on disk each — 342 rendered characters, UTF-8), verbatim from the same renders. Open in any terminal to see the true colors. | **RENDER — raw ANSI frames**, sample data. |
 | `feature-gates.svg` | Two-column diagram: GENERIC (lights up on stock) vs HARNESS-BOUND (inert without a full setup). Hand-authored from `../FEATURE-GATES.md`. | **DIAGRAM — not a screenshot.** |
 
 ## Reproducing the renders
