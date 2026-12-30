@@ -5,18 +5,22 @@ gilded/patched TUI experience. Archimedes — a local-first harness built on her
 incorporates these interface improvements; **this pack is what makes those interface wins
 portable to anyone's install**, provided you meet the requirements below.
 
-![AgentTrackerPane renders — gilded skin vs stock theme](docs/images/agent-tracker-pane-renders.png)
+![Agent tracker — fully expanded view (live capture)](docs/images/agent-tracker-expanded-live.png)
+![Agent tracker — active-agents-only mode (live capture)](docs/images/agent-tracker-active-only-live.png)
+![Agent tracker — collapsed header + footer bar (live capture)](docs/images/agent-tracker-collapsed-live.png)
 
-> **What the image shows (honesty label):** a *render*, not a live terminal capture. The
-> patched `AgentTrackerPane` (round R02) mounted through ui-tui's own `@hermes/ink`
-> `renderSync` — the same tooling the repo's tests use — with sample delegation rows fed
-> straight into the tracker store. Top: gilded skin palette. Bottom: stock theme. Raw ANSI
-> frames ship alongside: [`docs/images/pane-gilded.ansi`](docs/images/pane-gilded.ansi),
-> [`docs/images/pane-stock.ansi`](docs/images/pane-stock.ansi). Generator (reproducible):
-> [`tools/render-visual-aids.tsx`](tools/render-visual-aids.tsx). Note the harness-bound
-> columns (`Toks`, `Work`) honestly show em-dashes on a stock install — see
-> [docs/FEATURE-GATES.md](docs/FEATURE-GATES.md). No live terminal pixel capture ships in
-> this release; that gap is flagged in [docs/images/README.md](docs/images/README.md).
+> **What these images show (honesty label):** three *live terminal captures* of the patched
+> TUI on the gilded skin — the agent tracker (round R02) fully expanded, in active-agents-only
+> mode, and collapsed to its header line, each with the live footer/status bar (R04 family:
+> context window, engine TPS, latency) beneath. The agent rows are **display stubs staged for
+> this documentation**: their task names are real past rounds of the Archimedes harness, but
+> the agents themselves were sleep-holds that did no work. The metric columns (`Elapsed`,
+> `Sess`, `Toks`, `Work`, `ETA`) are live values read from the running TUI — on a stock
+> install `Toks`/`Work` honestly show em-dashes (no child-ledger / token-usage feed), see
+> [docs/FEATURE-GATES.md](docs/FEATURE-GATES.md). Supplementary gilded-vs-stock renders
+> (reproducible via [`tools/render-visual-aids.tsx`](tools/render-visual-aids.tsx), raw ANSI
+> frames shipped alongside) and the full captioned inventory:
+> [docs/images/README.md](docs/images/README.md).
 
 ## What's in the pack
 

@@ -7,7 +7,10 @@ labeled renders; diagrams are labeled diagrams; gaps are flagged, never papered 
 
 | File | What it is | Honest label |
 |------|------------|--------------|
-| `agent-tracker-pane-renders.png` | The patched `AgentTrackerPane` (R02) rendered twice — gilded skin palette (top) and stock theme (bottom) — with sample delegation rows (2 running, 1 queued; 2 older completed rows collapse into the `2 old` count). Produced by `tools/render-visual-aids.tsx`: the pane mounted through ui-tui's own `@hermes/ink` `renderSync` (the same tooling the repo's tests use — `ink-testing-library` is not a dependency), raw ANSI captured from the render, converted to an HTML scene sheet, screenshotted. | **RENDER — not a live terminal capture.** Note the harness-bound columns: `Toks` and `Work` honestly show em-dashes on stock (no child-ledger / token-usage feed); they only fill with the harness present (see `../FEATURE-GATES.md`). |
+| `agent-tracker-expanded-live.png` | **Live terminal capture** (owner-provided, 2026-12-30) — the patched `AgentTrackerPane` (R02) fully expanded on the gilded skin: active rows plus older completed rows, with the live footer/status bar (R04 family) beneath. The agent rows are display stubs staged for this documentation — task names are real past Archimedes harness rounds, the agents were sleep-holds that did no work; every metric value is a live TUI reading. README hero example #1. | **REAL CAPTURE — live terminal pixels**, gilded skin. Row content staged, as disclosed. |
+| `agent-tracker-active-only-live.png` | Same session, active-agents-only mode: the staged rows with live `Elapsed` / `Toks` / `Work` / `ETA` values. README hero example #2. | **REAL CAPTURE — live terminal pixels**, gilded skin. Row content staged, as disclosed. |
+| `agent-tracker-collapsed-live.png` | Same session, collapsed viewer: header line (`agents · N active · M old`) + footer bar only. README hero example #3. | **REAL CAPTURE — live terminal pixels**, gilded skin. |
+| `agent-tracker-pane-renders.png` | The patched `AgentTrackerPane` (R02) rendered twice — gilded skin palette (top) and stock theme (bottom) — with sample delegation rows (2 running, 1 queued; 2 older completed rows collapse into the `2 old` count). Produced by `tools/render-visual-aids.tsx`: the pane mounted through ui-tui's own `@hermes/ink` `renderSync` (the same tooling the repo's tests use — `ink-testing-library` is not a dependency), raw ANSI captured from the render, converted to an HTML scene sheet, screenshotted. | **RENDER — not a live terminal capture.** Supplementary to the live captures above; still the only gilded-vs-stock palette comparison in the pack. Note the harness-bound columns: `Toks` and `Work` honestly show em-dashes on stock (no child-ledger / token-usage feed); they only fill with the harness present (see `../FEATURE-GATES.md`). |
 | `pane-gilded.ansi`, `pane-stock.ansi` | The raw ANSI frames behind the PNG (384 bytes on disk each — 342 rendered characters, UTF-8), verbatim from the same renders. Open in any terminal to see the true colors. | **RENDER — raw ANSI frames**, sample data. |
 | `feature-gates.svg` | Two-column diagram: GENERIC (lights up on stock) vs HARNESS-BOUND (inert without a full setup). Hand-authored from `../FEATURE-GATES.md`. | **DIAGRAM — not a screenshot.** |
 
@@ -26,19 +29,21 @@ The script seeds the tracker store directly (`$agentTracker.set`) with the same
 with `statusBar: 'bottom'` (the pane's visibility gate), and waits the same macrotask
 turns the tests wait before capturing.
 
-## Flagged gap (honest)
+## Gap status — CLOSED for live captures (2026-12-30)
 
-**No live terminal pixel capture ships in this release.** Why:
+The release originally shipped no live terminal pixel capture: the repo's visual harness
+(`ui-tui/scripts/visual/run.mjs`) takes its screenshots via Electron borrowed from
+`apps/desktop`, which is not part of the filtered stock install this pack targets, and no
+proven terminal-recording tool was present on the build box (installing new tools was
+flagged rather than done).
 
-1. The repo's visual harness (`ui-tui/scripts/visual/run.mjs`) takes its screenshots via
-   Electron borrowed from `apps/desktop`, which is not part of the filtered stock install
-   this pack targets; installing extra tooling was not authorized for this round.
-2. No proven terminal-recording tool (asciinema / agg / VHS) was present on the build
-   box, and installing new tools was flagged rather than done.
-
-The rendered ANSI/HTML path above is the sanctioned honest alternative (ANSI/text renders
-from ui-tui's ACTUAL test tooling), per the publication brief's own guidance: "a gap
-honestly flagged beats a fake visual."
+That gap is now closed by **owner-provided live captures** of the patched gilded TUI — the
+three `agent-tracker-*-live.png` rows above, which form the README hero examples (row
+content staged as disclosed in each caption). The render/ANSI path below remains as a
+supplementary, fully reproducible artifact — and remains the only gilded-vs-stock palette
+comparison the pack ships, which a single-skin live capture cannot provide. Per the
+publication brief's own guidance: "a gap honestly flagged beats a fake visual" — the gap
+was flagged, and the owner then supplied the real thing.
 
 ## Candidate asset NOT shipped (flagged for owner)
 

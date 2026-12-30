@@ -121,7 +121,11 @@ release, tag `pack-v1.0.7-r1`) is pinned to **v1.0.7 only**. No v1.1.x work was 
 1. Battery ran on **Windows 11 only**. The patch surface is file-level, but the build +
    test battery has not been exercised on Linux/macOS.
 2. **No live terminal pixel capture** ships in this release (see
-   [images/README.md](images/README.md) for the flagged gap and why).
+   [images/README.md](images/README.md) for the flagged gap and why). **RESOLVED
+   2026-12-30 (post-release):** owner-provided live captures of the patched gilded TUI —
+   the three `agent-tracker-*-live.png` files (expanded / active-only / collapsed) — now
+   ship as the README hero examples; the original gap write-up is preserved under
+   "Gap status" in [images/README.md](images/README.md).
 3. Full `pytest` was not run on the scratch clone (no project venv there) — covered by
    py_compile + import smoke + vitest instead.
 4. The 7 vitest failures are pre-existing/environment-dependent (proven by pristine
